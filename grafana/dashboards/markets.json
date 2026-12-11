@@ -83,7 +83,7 @@
       "targets": [
         {
           "refId": "A",
-          "rawSql": "SELECT market, topic, kind, last_success, last_error, url FROM source ORDER BY market, topic",
+          "rawSql": "SELECT market, topic, kind, enabled, last_success AS last_sync, last_error, url FROM source ORDER BY enabled DESC, market, topic",
           "rawQuery": true,
           "format": "table",
           "datasource": {

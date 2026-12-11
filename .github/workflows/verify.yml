@@ -3,6 +3,19 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  authenticated-sources:
+    name: Start optional source services
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start WeRSS and Xiaohongshu MCP
+        run: |
+          python scripts/init_env.py
+          docker compose --profile wechat --profile xiaohongshu up -d werss xhs
+          curl -fsSL --retry-all-errors --retry 30 --retry-delay 3 http://localhost:18001/ -o /dev/null
+          curl -fsS --retry-all-errors --retry 30 --retry-delay 3 http://localhost:18060/health -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18060/api/v1/login/status)" = 401
   integrate:
     runs-on: ubuntu-latest
     timeout-minutes: 18

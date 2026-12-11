@@ -3,7 +3,6 @@ import os
 import sys
 import time
 from decimal import Decimal
-from pathlib import Path
 
 sys.path.insert(0, "/app/scripts")
 import psycopg
