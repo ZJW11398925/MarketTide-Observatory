@@ -1,6 +1,6 @@
 {
   "werss-via-miniflux": {
-    "contract_version": "1.0",
+    "contract_version": "2.0",
     "binding_id": "00000000-0000-4000-8000-000000000001",
     "expected_revision": 0,
     "next_checkpoint": {
@@ -31,7 +31,7 @@
     ]
   },
   "rsshub-via-miniflux": {
-    "contract_version": "1.0",
+    "contract_version": "2.0",
     "binding_id": "00000000-0000-4000-8000-000000000002",
     "expected_revision": 0,
     "next_checkpoint": {
@@ -62,7 +62,7 @@
     ]
   },
   "xiaohongshu-detail": {
-    "contract_version": "1.0",
+    "contract_version": "2.0",
     "binding_id": "00000000-0000-4000-8000-000000000003",
     "expected_revision": 0,
     "next_checkpoint": {
@@ -101,29 +101,44 @@
         "evidence_grade": "C",
         "payload": {
           "kind": "engagement.sample",
-          "metrics": {
-            "likes": {
-              "quality": "display",
-              "value": null,
-              "raw": "1.2万+"
+          "metrics": [
+            {
+              "metric_id": "xiaohongshu.likes",
+              "definition_version": 1,
+              "raw_name": "likedCount",
+              "reading": {
+                "quality": "display",
+                "value": null,
+                "raw": "1.2万+"
+              }
             },
-            "favorites": {
-              "quality": "exact",
-              "value": 0,
-              "raw": "0"
+            {
+              "metric_id": "xiaohongshu.favorites",
+              "definition_version": 1,
+              "raw_name": "collectedCount",
+              "reading": {
+                "quality": "exact",
+                "value": 0,
+                "raw": "0"
+              }
             },
-            "comments": {
-              "quality": "unavailable",
-              "value": null,
-              "raw": null
+            {
+              "metric_id": "xiaohongshu.comments",
+              "definition_version": 1,
+              "raw_name": "commentCount",
+              "reading": {
+                "quality": "unavailable",
+                "value": null,
+                "raw": null
+              }
             }
-          }
+          ]
         }
       }
     ]
   },
   "changedetection-history": {
-    "contract_version": "1.0",
+    "contract_version": "2.0",
     "binding_id": "00000000-0000-4000-8000-000000000004",
     "expected_revision": 0,
     "next_checkpoint": {
@@ -159,7 +174,7 @@
     ]
   },
   "changedetection-text": {
-    "contract_version": "1.0",
+    "contract_version": "2.0",
     "binding_id": "00000000-0000-4000-8000-000000000005",
     "expected_revision": 0,
     "next_checkpoint": {

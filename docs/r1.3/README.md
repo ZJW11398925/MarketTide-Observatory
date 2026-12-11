@@ -6,6 +6,7 @@
 
 | 评审入口 | 要回答的问题 |
 | --- | --- |
+| [第二轮评审说明](second-review.md) · [验证说明](verification.md) | 新平台指标如何登记？发现、排名与持续采样如何区分？跨店同款如何复核？ |
 | 本文 | 每张表的一行代表什么？同一条笔记、同一件商品如何识别？ |
 | [适配器与契约](contract.md) · [JSON Schema](page.schema.json) · [五份样例](examples.json) | 平台差异止于何处？重放、限流、鉴权失效如何处理？ |
 | [迁移、回滚与验收](rollout.md) | 现有数据、Docker 镜像、CLI、Grafana 与 CI 如何平稳过渡？ |
@@ -24,7 +25,7 @@
 | 参考实现或规范 | 本项目采纳的具体做法 |
 | --- | --- |
 | 4CAT 将不同社交平台的捕获工具与后续分析拆分；Mastodon 的 Status 有稳定身份、发布时间、可选编辑时间，以及回复、收藏、转发等独立计数。[4CAT](https://github.com/digitalmethodsinitiative/4cat) · [Status 字段](https://docs.joinmastodon.org/entities/Status/) | 把笔记身份与一次详情读取分开。十点与十一点看到的收藏数分别落在两次采样上；两个平台同名指标保留平台来源。 |
-| Schema.org 以 Product 表示产品，以 Offer 描述销售条件；不同报价可指向同一产品。[Product](https://schema.org/Product) · [Offer](https://schema.org/Offer) | 每个卖家、规格和页面语境的报价分别留历史。只有人工核实或可靠商品标识才能将两条报价关联为同款产品。 |
+| Schema.org 以 Product 表示产品，以 Offer 描述销售条件；不同报价可指向同一产品。[Product](https://schema.org/Product) · [Offer](https://schema.org/Offer) | 每个卖家、规格和页面语境的报价分别留历史。可靠商品标识和规格为人工确认跨店同款提供证据。 |
 | changedetection.io 提供 watch 的历史索引和逐时点快照；上游负责检测和保留原始变化。[固定版历史 API](https://github.com/dgtlmoon/changedetection.io/blob/0.71.2/changedetectionio/api/Watch.py) | 消费上游已保存的快照。价格持续三天未变时，图上仍只有此前的观测点；保留检查健康状态解释数据间隔。 |
 | OpenTelemetry 区分某一时点的采样值与累计、增量聚合；PostgreSQL 原生支持分区，分区唯一约束还涉及分区键。[时间序列模型](https://opentelemetry.io/docs/specs/otel/metrics/data-model/) · [PostgreSQL 17 分区](https://www.postgresql.org/docs/17/ddl-partitioning.html) | 点赞总数和库存均按时点采样，可上升、下降或缺失。首期用普通表与复合 B-tree；出现真实查询或维护瓶颈时再基准测试分区与 TimescaleDB。 |
 
@@ -40,6 +41,8 @@ erDiagram
     CONTENT ||--o{ ENGAGEMENT_SNAPSHOT : measured
     EVIDENCE ||--o| ENGAGEMENT_SNAPSHOT : supports
     PRODUCT ||--o{ OFFER : offered_as
+    OFFER ||--o{ BINDING_OFFER : tracked_by
+    BINDING ||--o{ BINDING_OFFER : targets_over_time
     OFFER ||--o{ PRODUCT_SNAPSHOT : sampled
     EVIDENCE ||--o| PRODUCT_SNAPSHOT : supports
     EVENT ||--|{ EVENT_EVIDENCE : cites
@@ -52,10 +55,10 @@ erDiagram
 | `binding`，一次接入配置 | UUID 主键。`(adapter, instance_key, upstream_binding_key)` 唯一；实例键独立于容器域名与凭据。保存 producer（如 werss）、可核实的 origin_platform、非敏感目标标识、市场、默认主题、启用状态与凭据引用。来源未知记 unknown。换目标、新建实例或失去原 ID 连续性时重新绑定。 |
 | `checkpoint`，一个绑定的读取进度 | `binding_id` 主外键，含 codec、版本、JSON 状态、revision 与领取期限。运行健康另记最近尝试、成功页、上游健康检查和错误；空页也可证明服务可达。 |
 | `evidence`，一条可重放的来源记录 | 内部主键；唯一 `(binding_id, kind, record_key)`。保存 subject、版本、脱敏 URL、规范化载荷、摘要、证据等级及观测与导入时间；索引 `(binding_id, observed_at DESC)`。这是重建领域投影和复核结论的入口。 |
-| `content` 与 `content_seen` | 内容唯一 `(namespace, native_key)`，一行一个内容对象。`content_seen(evidence_id PK/FK, content_id FK, title, published_at)` 保留每个有证据的版本或发现，内容详情按最近一次有效观测读取。采集渠道可以多条；统计“发现次数”用 evidence，统计“已确认的独立内容”用 content。 |
-| `engagement_snapshot`，一次对一条内容的互动采样 | `evidence_id PK/FK, content_id FK, observed_at`，索引 `(content_id, observed_at DESC)`。每项原始指标以 `(snapshot_id, metric_name)` 作主键，存精确数值、原标签、质量。空值、显式零、约数和未提供有独立表示。 |
+| `content` 与 `content_seen` | 内容唯一 `(namespace, native_key)`，一行一个内容对象。`content_seen(evidence_id PK/FK, content_id FK, title, published_at)` 保留每个有证据的版本或发现，内容详情按最近一次有效观测读取。采集渠道可以多条；统计“内容观测次数”用 content_seen，统计“已确认的独立内容”用 content。 |
+| `engagement_snapshot`，一次对一条内容的互动采样 | `evidence_id PK/FK, content_id FK, observed_at`，索引 `(content_id, observed_at DESC)`。每项原始指标以 `(snapshot_id, metric_id)` 作主键，引用指标定义版本，存平台原名、精确数值、原标签与质量。空值、显式零、约数和未提供有独立表示。 |
 | `product` 与 `offer` | product 用内部主键，可记录有凭据的商品标识；offer 有主键、product 外键、唯一 `(namespace, native_key)`、可空的卖家和规格。仅有 watch 时，以该 watch 创建独立报价和待核实产品。以后确认同款时复用 product，保留每条 offer 的历史。 |
-| `product_snapshot`，一个报价的一次观测 | `evidence_id PK/FK, offer_id FK, observed_at, price numeric, currency, in_stock, sales_label, source_label`。金额与币种成对，价格非负，库存允许 NULL，销量展示保留文本。索引 `(offer_id, observed_at DESC)`；同币种、同报价内比较。普通网页的历史仅存 `page.change` 证据。 |
+| `product_snapshot`，一个报价的一次观测 | `evidence_id PK/FK, offer_id FK, observed_at, price numeric, currency, in_stock, sales_label, sales_basis, source_label`。金额与币种成对，价格非负，库存允许 NULL，销量保留原文与统计口径；评价数量和评分按页面作用域留存。索引 `(offer_id, observed_at DESC)`；同币种、同报价内比较。普通网页的历史仅存 `page.change` 证据。 |
 | `market`、`topic` 与关系表 | 市场保留两个既有代码；topic 有主键、市场外键和稳定代码，唯一 `(market_id, code)`，显示名可改。用 `content_topic`、`product_topic`、`event_topic` 表示多对多；各表以两端外键为联合主键，记录赋值依据（绑定默认或人工）。实体可同时关联两个市场下的主题；按主题计数须明确去重粒度。 |
 | `event`，经人工确认的一次市场事件 | 主键、名称、可空发生时间、修订时间、状态。通过 `event_evidence(event_id,evidence_id)` 引用一个或多个事实，通过 `event_content`、`event_product` 关联对象。关系表均使用复合主键和真实外键；已确认事件至少有一条证据，在同一事务中校验。首期只设计人工登记。 |
 | `content_product`，有依据的内容提及商品 | 联合键 `(content_id,product_id,evidence_id)`，三个外键均必填。一条测评能引用多个商品，同一产品也能在多篇文章和事件中出现。标题相似只提示人工核对。 |
@@ -71,7 +74,7 @@ erDiagram
 | D1 | 采用 Miniflux、changedetection、小红书详情三种读取适配器，WeRSS/RSSHub 共用第一种。 | 统一调度和分页，同时接受 feed 输出没有原平台互动字段。 |
 | D2 | 规范化证据先落库，领域投影和 checkpoint 与证据同事务提交。 | 多一层存储，换取按来源重放、追溯与安全切换。 |
 | D3 | 笔记身份、商品身份、报价身份及每次测量分别建模。 | 在身份不充分时可能暂时重复计数，人工归并需要留下依据。 |
-| D4 | 小红书从授权的已知笔记列表按计划读取详情。 | 搜索结果顺序不提供可证明的全量游标。关键词发现和覆盖率评估留待有授权样本的阶段。 |
+| D4 | 小红书从授权的已知笔记列表按计划读取详情。 | 此绑定承担 Monitoring。Discovery 的查询、结果页、排名及热度身份见第二轮说明。关键词发现和覆盖率评估留待有授权样本的阶段。 |
 | D5 | 保留旧读写路径，迁移分为扩展、回填、核对和逐来源切换。 | 在回退窗口内承担双写和校验成本。清理旧结构另行评审。 |
 | D6 | 本期只交付可观测事实、人工关系与简单时间范围查询。 | 市场指数、AI 推断、自动事件聚类和新的时序服务均留待观测质量足以支持时立项。 |
 

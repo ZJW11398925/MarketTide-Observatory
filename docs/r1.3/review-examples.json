@@ -1,0 +1,203 @@
+{
+  "definitions": [
+    {
+      "metric_id": "xiaohongshu.likes",
+      "definition_version": 1,
+      "raw_name": "likedCount",
+      "source": "detail.interactInfo",
+      "meaning": "笔记详情展示的获赞计数",
+      "unit": "赞",
+      "window": "platform_reported_unknown_window",
+      "scope": "note",
+      "basis": "upstream_type_mapping",
+      "deduplication": "unknown"
+    },
+    {
+      "metric_id": "xiaohongshu.favorites",
+      "definition_version": 1,
+      "raw_name": "collectedCount",
+      "source": "detail.interactInfo",
+      "meaning": "笔记详情展示的收藏计数",
+      "unit": "收藏",
+      "window": "platform_reported_unknown_window",
+      "scope": "note",
+      "basis": "upstream_type_mapping",
+      "deduplication": "unknown"
+    },
+    {
+      "metric_id": "xiaohongshu.comments",
+      "definition_version": 1,
+      "raw_name": "commentCount",
+      "source": "detail.interactInfo",
+      "meaning": "笔记详情展示的评论计数",
+      "unit": "评论",
+      "window": "platform_reported_unknown_window",
+      "scope": "note",
+      "basis": "upstream_type_mapping",
+      "deduplication": "unknown"
+    },
+    {
+      "metric_id": "xiaohongshu.shares",
+      "definition_version": 1,
+      "raw_name": "sharedCount",
+      "source": "detail.interactInfo",
+      "meaning": "笔记详情展示的分享计数",
+      "unit": "分享",
+      "window": "platform_reported_unknown_window",
+      "scope": "note",
+      "basis": "upstream_type_mapping",
+      "deduplication": "unknown"
+    },
+    {
+      "metric_id": "bilibili.plays",
+      "definition_version": 1,
+      "raw_name": "播放量",
+      "source": "synthetic.video",
+      "meaning": "示例视频页的播放计数；有效播放和去重规则待核实",
+      "unit": "播放",
+      "window": "platform_reported_unknown_window",
+      "scope": "video",
+      "basis": "synthetic_fixture",
+      "deduplication": "unknown"
+    },
+    {
+      "metric_id": "bilibili.coins",
+      "definition_version": 1,
+      "raw_name": "投币",
+      "source": "synthetic.video",
+      "meaning": "示例视频获得的投币数量",
+      "unit": "枚",
+      "window": "platform_reported_unknown_window",
+      "scope": "video",
+      "basis": "synthetic_fixture",
+      "deduplication": "unknown"
+    },
+    {
+      "metric_id": "bilibili.danmaku",
+      "definition_version": 1,
+      "raw_name": "弹幕",
+      "source": "synthetic.video",
+      "meaning": "示例视频的弹幕条数",
+      "unit": "条",
+      "window": "platform_reported_unknown_window",
+      "scope": "video",
+      "basis": "synthetic_fixture",
+      "deduplication": "unknown"
+    },
+    {
+      "metric_id": "douyin.plays",
+      "definition_version": 1,
+      "raw_name": "播放量",
+      "source": "synthetic.video",
+      "meaning": "示例视频的播放计数；访问权限、重播及计算窗口待核实",
+      "unit": "播放",
+      "window": "platform_reported_unknown_window",
+      "scope": "video",
+      "basis": "synthetic_fixture",
+      "deduplication": "unknown"
+    }
+  ],
+  "comparison_groups": [
+    {
+      "id": "video_plays",
+      "version": 1,
+      "quantity": "播放次数",
+      "status": "candidate",
+      "members": [
+        "bilibili.plays@1",
+        "douyin.plays@1"
+      ],
+      "approved_comparisons": []
+    }
+  ],
+  "metric_samples": {
+    "bilibili": {
+      "kind": "engagement.sample",
+      "metrics": [
+        {
+          "metric_id": "bilibili.plays",
+          "definition_version": 1,
+          "raw_name": "播放量",
+          "reading": {
+            "quality": "exact",
+            "value": 3,
+            "raw": "3"
+          }
+        },
+        {
+          "metric_id": "bilibili.coins",
+          "definition_version": 1,
+          "raw_name": "投币",
+          "reading": {
+            "quality": "exact",
+            "value": 3,
+            "raw": "3"
+          }
+        },
+        {
+          "metric_id": "bilibili.danmaku",
+          "definition_version": 1,
+          "raw_name": "弹幕",
+          "reading": {
+            "quality": "exact",
+            "value": 3,
+            "raw": "3"
+          }
+        }
+      ]
+    },
+    "douyin": {
+      "kind": "engagement.sample",
+      "metrics": [
+        {
+          "metric_id": "douyin.plays",
+          "definition_version": 1,
+          "raw_name": "播放量",
+          "reading": {
+            "quality": "exact",
+            "value": 3,
+            "raw": "3"
+          }
+        }
+      ]
+    }
+  },
+  "offer_sample": {
+    "kind": "offer.sample",
+    "price": {
+      "amount": "19.95",
+      "currency": "USD"
+    },
+    "in_stock": true,
+    "sales_label": "累计已售 1万+",
+    "sales_basis": {
+      "window": "cumulative",
+      "scope": "product",
+      "raw_basis": "页面标注“本商品各规格累计已售”"
+    },
+    "listing": {
+      "name": "教学套装",
+      "brand": "示例品牌",
+      "model": "A2",
+      "spec": "红色 · 12 件装",
+      "sku": "shop-a-012",
+      "shop": "示例甲店",
+      "region": "US"
+    },
+    "reviews": {
+      "scope": "product",
+      "count": {
+        "quality": "display",
+        "value": null,
+        "raw": "2千+"
+      },
+      "rating": {
+        "raw": "4.8 / 5（1–5 星）",
+        "value": "4.8",
+        "scale_min": "1",
+        "scale_max": "5"
+      }
+    },
+    "source_label": "示意页面快照：19.95 USD，有货；累计已售 1万+；2千+ 条评价，4.8 / 5"
+  }
+}
