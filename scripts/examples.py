@@ -1,4 +1,4 @@
-"""Register three public example sources selected for the two market research tracks."""
+"""Register public example sources selected for the two market research tracks."""
 import argparse
 import base64
 import json
@@ -14,6 +14,8 @@ from sync import api, bind
 FEEDS = [
     ("https://artfulparent.com/feed/", "child-art-ai", "亲子美术活动"),
     ("https://github.com/microsoft/generative-ai-for-beginners/commits/main.atom", "campus-ai", "生成式 AI 入门课程更新"),
+    (os.getenv("RSSHUB_URL", "http://rsshub:1200").rstrip("/") + "/huggingface/blog-zh",
+     "campus-ai", "AI 工具与实践教程候选"),
 ]
 PRODUCT = "https://www.sparkfun.com/raspberry-pi-ai-camera.html"
 

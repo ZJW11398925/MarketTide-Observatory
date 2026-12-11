@@ -11,12 +11,12 @@ python scripts/init_env.py
 docker compose up -d --build
 # changedetection.io 的登录页就绪后，配对 API 密钥
 python scripts/connect_watch.py
-# 可选：登记两条真实公开订阅和一个商品观察对象
+# 可选：登记三条真实公开订阅和一个商品观察对象
 docker compose exec sync python scripts/examples.py
 docker compose exec sync python scripts/sync.py once
 ```
 
-样例包括 The Artful Parent 的亲子美术活动、微软生成式 AI 入门课程的更新记录，以及 SparkFun 的 Raspberry Pi AI Camera 商品页。它们是用于检验链路的候选信源。读者人群、购买需求和市场份额需要另行验证。商品首次检查为异步操作，快照就绪后，后台同步器会在下一个五分钟周期入库。
+样例包括 The Artful Parent 的亲子美术活动、微软生成式 AI 入门课程的更新记录、通过 RSSHub 订阅的 Hugging Face 中文博客，以及 SparkFun 的 Raspberry Pi AI Camera 商品页。它们是用于检验链路的候选信源。读者人群、购买需求和市场份额需要另行验证。商品首次检查为异步操作，快照就绪后，后台同步器会在下一个五分钟周期入库。
 
 | 服务 | 本机入口 | 用途 |
 | --- | --- | --- |
