@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: MarketTide
+    folder: MarketTide
+    type: file
+    options:
+      path: $TIDE_DASHBOARD_PATH

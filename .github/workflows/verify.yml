@@ -1,0 +1,38 @@
+name: Infrastructure verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      COMPOSE_FILE: compose.yaml:tests/compose.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render all profiles and start core
+        run: |
+          python scripts/init_env.py
+          docker compose --profile '*' config -q
+          docker compose up -d --build
+      - name: Wait for service APIs
+        run: |
+          for url in http://localhost:18081/healthcheck http://localhost:15000/ http://localhost:13000/api/health http://localhost:11200/healthz; do
+            curl -fsSL --retry-all-errors --retry 24 --retry-delay 3 "$url" -o /dev/null
+          done
+          python scripts/connect_watch.py
+      - name: Import two price observations and replay
+        run: |
+          docker compose cp tests/smoke.py sync:/tmp/smoke.py
+          docker compose exec -T sync python /tmp/smoke.py 19.95
+          sed -i 's/19.95/24.50/' tests/fixtures/product.html
+          docker compose exec -T sync python /tmp/smoke.py 24.50
+      - name: Verify provisioned dashboard and database query
+        run: |
+          set -a
+          source .env
+          set +a
+          python scripts/check_dashboard.py http://localhost:13000
+      - name: Service status on failure
+        if: failure()
+        run: docker compose ps -a

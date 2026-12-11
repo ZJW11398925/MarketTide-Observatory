@@ -1,0 +1,35 @@
+{
+  "contract": {
+    "contract_id": "dmcp.design_create",
+    "contract_version": 1
+  },
+  "payload_kind": "RESULT",
+  "workspace_ref": {
+    "workspace_id": "ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef"
+  },
+  "operation_intent_ref": "OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.1",
+  "result": {
+    "primary_ref": "ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef",
+    "result_refs": [
+      "ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef"
+    ],
+    "effective_state": "CREATED",
+    "summary": "design_create committed under operation intent OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.1"
+  },
+  "basis": {
+    "observed_canonical_state_id": "CST-b36455d0-5aaf-486c-ba02-71905a57f05c",
+    "observed_schema_version": 5,
+    "observed_design_revision": 1
+  },
+  "effects": {
+    "semantic_revision_changed": true,
+    "design_revision_after": 1,
+    "created_refs": [
+      "ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef"
+    ]
+  },
+  "audit_refs": [
+    "EVT-000001.yaml"
+  ],
+  "warnings": []
+}

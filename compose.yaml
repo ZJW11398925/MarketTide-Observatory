@@ -1,0 +1,105 @@
+name: markettide
+x-sync: &sync
+  image: markettide-sync:local
+  build: .
+services:
+  db:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Run scripts/init_env.py}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  bootstrap:
+    <<: *sync
+    command: [python, scripts/bootstrap.py]
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      PGHOST: db
+      PG_PASSWORD: ${PG_PASSWORD}
+      READER_PASSWORD: ${READER_PASSWORD}
+      WRITER_PASSWORD: ${WRITER_PASSWORD}
+      FEED_DB_PASSWORD: ${FEED_DB_PASSWORD}
+  miniflux:
+    image: miniflux/miniflux:2.3.6@sha256:80e9be0525e4aa9f73af94eeead7aa95bbbde719539ca0622ff9c344c6c7e4bf
+    restart: unless-stopped
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+    environment:
+      DATABASE_URL: postgres://miniflux:${FEED_DB_PASSWORD}@db/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${FEED_PASSWORD}
+      FETCHER_ALLOW_PRIVATE_NETWORKS: "1"
+    ports: ["127.0.0.1:18081:8080"]
+  rsshub:
+    image: ghcr.io/diygod/rsshub@sha256:f45f7ad4b00f8a8233995358cc17ec48d4dc077a15d628f9d1497768ff3ac62e
+    restart: unless-stopped
+    ports: ["127.0.0.1:11200:1200"]
+  changedetection:
+    image: ghcr.io/dgtlmoon/changedetection.io:0.71.2@sha256:23357234e071a2a436d5e52d2b38687d29bedb724cc2376e36ab3777e524db67
+    restart: unless-stopped
+    environment:
+      SALTED_PASS: ${CHANGE_SALTED_PASS}
+    volumes: [changes:/datastore]
+    ports: ["127.0.0.1:15000:5000"]
+  sync:
+    <<: *sync
+    restart: unless-stopped
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+    environment:
+      DATABASE_URL: postgres://tide_writer:${WRITER_PASSWORD}@db/markettide?sslmode=disable
+      FEED_URL: http://miniflux:8080
+      FEED_PASSWORD: ${FEED_PASSWORD}
+      CHANGE_URL: http://changedetection:5000
+      CHANGE_API_KEY: ${CHANGE_API_KEY:-}
+  grafana:
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    restart: unless-stopped
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:13000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      TIDE_POSTGRES_ADDRESS: db:5432
+      TIDE_READER_PASSWORD: ${READER_PASSWORD}
+      TIDE_DASHBOARD_PATH: /var/lib/markettide/dashboards
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/markettide/dashboards:ro
+  werss:
+    profiles: [wechat]
+    image: ghcr.io/rachelos/we-mp-rss@sha256:af771f21b3f7958a5dea16911fba050a6d7b92eac2fb2499c467c1b11f07ef34
+    restart: unless-stopped
+    environment:
+      DB: sqlite:///data/we_mp_rss.db
+      USERNAME: admin
+      PASSWORD: ${WERSS_PASSWORD}
+    ports: ["127.0.0.1:18001:8001"]
+    volumes: [werss:/app/data]
+  xhs:
+    profiles: [xiaohongshu]
+    image: xpzouying/xiaohongshu-mcp@sha256:0213120a31fd9eb64a7f490a65c6100eb1db6866f43da8b6744663b17426e67d
+    restart: unless-stopped
+    ports: ["127.0.0.1:18060:18060"]
+    volumes: [xhs:/app/data]
+    environment:
+      COOKIES_PATH: /app/data/cookies.json
+      HOME: /app/data/home
+      XDG_CONFIG_HOME: /app/data/config
+      AUTH_TOKEN: ${XHS_TOKEN}
+volumes:
+  pgdata:
+  changes:
+  grafana:
+  werss:
+  xhs:

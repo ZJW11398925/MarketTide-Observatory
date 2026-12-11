@@ -1,0 +1,53 @@
+{
+  "decision": {
+    "question": "How will sources and observations be integrated?",
+    "alternatives": [
+      {
+        "key": "integrate",
+        "description": "changedetection.io, RSSHub and Miniflux with PostgreSQL and Grafana; opt-in WeRSS and Xiaohongshu"
+      },
+      {
+        "key": "custom",
+        "description": "Build a dedicated crawler fleet"
+      }
+    ],
+    "selected_key": "integrate",
+    "reason": "Mature components own polling. MarketTide owns evidence, history and common reporting. AIHOT is optional."
+  },
+  "receipt": {
+    "contract": {
+      "contract_id": "dmcp.decision_add",
+      "contract_version": 1
+    },
+    "payload_kind": "RESULT",
+    "workspace_ref": {
+      "workspace_id": "ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef"
+    },
+    "operation_intent_ref": "OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.5",
+    "result": {
+      "primary_ref": "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.5",
+      "result_refs": [
+        "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.5"
+      ],
+      "effective_state": "CREATED",
+      "summary": "decision_add committed under operation intent OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.5"
+    },
+    "basis": {
+      "observed_canonical_state_id": "CST-00d8efb7-dc6c-4d71-8f69-7e29cab2c137",
+      "observed_schema_version": 5,
+      "observed_design_revision": 2
+    },
+    "effects": {
+      "semantic_revision_changed": true,
+      "design_revision_before": 2,
+      "design_revision_after": 3,
+      "created_refs": [
+        "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.5"
+      ]
+    },
+    "audit_refs": [
+      "EVT-000005.yaml"
+    ],
+    "warnings": []
+  }
+}

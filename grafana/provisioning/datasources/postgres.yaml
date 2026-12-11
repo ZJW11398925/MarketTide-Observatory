@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: MarketTide PostgreSQL
+    uid: tide-pg
+    type: postgres
+    url: $TIDE_POSTGRES_ADDRESS
+    user: tide_reader
+    isDefault: true
+    editable: false
+    secureJsonData:
+      password: $TIDE_READER_PASSWORD
+    jsonData:
+      database: markettide
+      sslmode: disable
+      postgresVersion: 1700

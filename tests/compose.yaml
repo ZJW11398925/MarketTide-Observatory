@@ -1,0 +1,8 @@
+services:
+  fixture:
+    image: python:3.13-alpine
+    command: [python, -m, http.server, "8080", --directory, /fixtures]
+    volumes: [./tests/fixtures:/fixtures:ro]
+  changedetection:
+    environment:
+      ALLOW_IANA_RESTRICTED_ADDRESSES: "true"

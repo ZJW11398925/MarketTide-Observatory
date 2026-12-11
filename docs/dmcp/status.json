@@ -1,0 +1,33 @@
+{
+  "contract": {
+    "contract_id": "dmcp.design_status",
+    "contract_version": 1
+  },
+  "payload_kind": "RESULT",
+  "workspace_ref": {
+    "workspace_id": "ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef"
+  },
+  "result": {
+    "primary_ref": "WORKSPACE_REF:ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef",
+    "result_refs": [
+      "OBJECT_REF:ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef:DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.3",
+      "OBJECT_REF:ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef:DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.5",
+      "OBJECT_REF:ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef:DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.7"
+    ],
+    "effective_state": "READY",
+    "domain_verdict": "READY",
+    "summary": "observed 3 object(s); structure consistent"
+  },
+  "basis": {
+    "observed_canonical_state_id": "CST-c7e67474-4c71-4ebc-9b9d-6bbf5082fe79",
+    "observed_schema_version": 5,
+    "observed_design_revision": 4
+  },
+  "effects": {
+    "semantic_revision_changed": false,
+    "design_revision_before": 4,
+    "design_revision_after": 4
+  },
+  "audit_refs": [],
+  "warnings": []
+}

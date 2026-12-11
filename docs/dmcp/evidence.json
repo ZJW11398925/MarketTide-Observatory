@@ -1,0 +1,53 @@
+{
+  "decision": {
+    "question": "How are commercial observations interpreted?",
+    "alternatives": [
+      {
+        "key": "grade",
+        "description": "Separate authorized transactions (A), documented estimates (B) and public observations (C)"
+      },
+      {
+        "key": "blend",
+        "description": "Combine sales signals"
+      }
+    ],
+    "selected_key": "grade",
+    "reason": "Public labels, prices and stock snapshots provide evidence for the observed page and time only."
+  },
+  "receipt": {
+    "contract": {
+      "contract_id": "dmcp.decision_add",
+      "contract_version": 1
+    },
+    "payload_kind": "RESULT",
+    "workspace_ref": {
+      "workspace_id": "ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef"
+    },
+    "operation_intent_ref": "OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.7",
+    "result": {
+      "primary_ref": "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.7",
+      "result_refs": [
+        "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.7"
+      ],
+      "effective_state": "CREATED",
+      "summary": "decision_add committed under operation intent OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.7"
+    },
+    "basis": {
+      "observed_canonical_state_id": "CST-060d38a0-7998-4167-9db9-c072c14dd379",
+      "observed_schema_version": 5,
+      "observed_design_revision": 3
+    },
+    "effects": {
+      "semantic_revision_changed": true,
+      "design_revision_before": 3,
+      "design_revision_after": 4,
+      "created_refs": [
+        "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.7"
+      ]
+    },
+    "audit_refs": [
+      "EVT-000007.yaml"
+    ],
+    "warnings": []
+  }
+}

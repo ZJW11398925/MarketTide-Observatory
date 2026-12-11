@@ -1,0 +1,53 @@
+{
+  "decision": {
+    "question": "Which markets are observed?",
+    "alternatives": [
+      {
+        "key": "dual",
+        "description": "Children, arts education and AI; university learners and applied AI"
+      },
+      {
+        "key": "broad",
+        "description": "General-purpose trend tracking"
+      }
+    ],
+    "selected_key": "dual",
+    "reason": "Two independent audiences share infrastructure and preserve distinct research themes."
+  },
+  "receipt": {
+    "contract": {
+      "contract_id": "dmcp.decision_add",
+      "contract_version": 1
+    },
+    "payload_kind": "RESULT",
+    "workspace_ref": {
+      "workspace_id": "ws-9898f88c-d0bf-433f-bbaa-1dd6b06a0eef"
+    },
+    "operation_intent_ref": "OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.3",
+    "result": {
+      "primary_ref": "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.3",
+      "result_refs": [
+        "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.3"
+      ],
+      "effective_state": "CREATED",
+      "summary": "decision_add committed under operation intent OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.3"
+    },
+    "basis": {
+      "observed_canonical_state_id": "CST-b36455d0-5aaf-486c-ba02-71905a57f05c",
+      "observed_schema_version": 5,
+      "observed_design_revision": 1
+    },
+    "effects": {
+      "semantic_revision_changed": true,
+      "design_revision_before": 1,
+      "design_revision_after": 2,
+      "created_refs": [
+        "DEC-OPI-69b1f441-ef98-4250-a63d-5a685bacc2df.3"
+      ]
+    },
+    "audit_refs": [
+      "EVT-000003.yaml"
+    ],
+    "warnings": []
+  }
+}
