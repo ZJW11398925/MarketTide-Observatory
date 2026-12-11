@@ -1,0 +1,191 @@
+{
+  "werss-via-miniflux": {
+    "contract_version": "1.0",
+    "binding_id": "00000000-0000-4000-8000-000000000001",
+    "expected_revision": 0,
+    "next_checkpoint": {
+      "codec": "miniflux.after_id",
+      "version": 1,
+      "state": {
+        "entry_id": 21
+      }
+    },
+    "has_more": false,
+    "health": "ok",
+    "records": [
+      {
+        "record_key": "21",
+        "subject": {
+          "namespace": "miniflux:demo:feed:11",
+          "key": "21"
+        },
+        "observed_at": "2026-12-12T01:00:00Z",
+        "evidence_url": "https://example.org/article/1",
+        "evidence_grade": "C",
+        "payload": {
+          "kind": "content.seen",
+          "title": "虚构的儿童色彩课程",
+          "published_at": "2026-12-10T03:00:00Z"
+        }
+      }
+    ]
+  },
+  "rsshub-via-miniflux": {
+    "contract_version": "1.0",
+    "binding_id": "00000000-0000-4000-8000-000000000002",
+    "expected_revision": 0,
+    "next_checkpoint": {
+      "codec": "miniflux.after_id",
+      "version": 1,
+      "state": {
+        "entry_id": 21
+      }
+    },
+    "has_more": false,
+    "health": "ok",
+    "records": [
+      {
+        "record_key": "21",
+        "subject": {
+          "namespace": "miniflux:demo:feed:12",
+          "key": "21"
+        },
+        "observed_at": "2026-12-12T01:00:00Z",
+        "evidence_url": "https://example.org/article/2",
+        "evidence_grade": "C",
+        "payload": {
+          "kind": "content.seen",
+          "title": "虚构的 AI 工具教程",
+          "published_at": "2026-12-10T03:00:00Z"
+        }
+      }
+    ]
+  },
+  "xiaohongshu-detail": {
+    "contract_version": "1.0",
+    "binding_id": "00000000-0000-4000-8000-000000000003",
+    "expected_revision": 0,
+    "next_checkpoint": {
+      "codec": "xhs.poll_slot",
+      "version": 1,
+      "state": {
+        "completed_slot": "2026-12-12T01:00:00Z"
+      }
+    },
+    "has_more": false,
+    "health": "ok",
+    "records": [
+      {
+        "record_key": "note-7@2026-12-12T01:00:00Z",
+        "subject": {
+          "namespace": "xiaohongshu:note",
+          "key": "note-7"
+        },
+        "observed_at": "2026-12-12T01:00:00Z",
+        "evidence_url": "https://example.org/note/7",
+        "evidence_grade": "C",
+        "payload": {
+          "kind": "content.seen",
+          "title": "虚构的学习笔记",
+          "published_at": null
+        }
+      },
+      {
+        "record_key": "note-7@2026-12-12T01:00:00Z",
+        "subject": {
+          "namespace": "xiaohongshu:note",
+          "key": "note-7"
+        },
+        "observed_at": "2026-12-12T01:00:00Z",
+        "evidence_url": "https://example.org/note/7",
+        "evidence_grade": "C",
+        "payload": {
+          "kind": "engagement.sample",
+          "metrics": {
+            "likes": {
+              "quality": "display",
+              "value": null,
+              "raw": "1.2万+"
+            },
+            "favorites": {
+              "quality": "exact",
+              "value": 0,
+              "raw": "0"
+            },
+            "comments": {
+              "quality": "unavailable",
+              "value": null,
+              "raw": null
+            }
+          }
+        }
+      }
+    ]
+  },
+  "changedetection-history": {
+    "contract_version": "1.0",
+    "binding_id": "00000000-0000-4000-8000-000000000004",
+    "expected_revision": 0,
+    "next_checkpoint": {
+      "codec": "changedetection.epoch",
+      "version": 1,
+      "state": {
+        "timestamp": 1797037200
+      }
+    },
+    "has_more": false,
+    "health": "ok",
+    "records": [
+      {
+        "record_key": "1797037200",
+        "subject": {
+          "namespace": "changedetection:demo:watch",
+          "key": "watch-3"
+        },
+        "observed_at": "2026-12-12T01:00:00Z",
+        "evidence_url": "https://example.org/products/3",
+        "evidence_grade": "C",
+        "payload": {
+          "kind": "offer.sample",
+          "price": {
+            "amount": "19.95",
+            "currency": "USD"
+          },
+          "in_stock": true,
+          "sales_label": null,
+          "source_label": "In Stock: True - Price: 19.95"
+        }
+      }
+    ]
+  },
+  "changedetection-text": {
+    "contract_version": "1.0",
+    "binding_id": "00000000-0000-4000-8000-000000000005",
+    "expected_revision": 0,
+    "next_checkpoint": {
+      "codec": "changedetection.epoch",
+      "version": 1,
+      "state": {
+        "timestamp": 1797037200
+      }
+    },
+    "has_more": false,
+    "health": "ok",
+    "records": [
+      {
+        "record_key": "1797037200",
+        "subject": {
+          "namespace": "changedetection:demo:watch",
+          "key": "watch-4"
+        },
+        "observed_at": "2026-12-12T01:00:00Z",
+        "evidence_url": "https://example.org/page/4",
+        "evidence_grade": "C",
+        "payload": {
+          "kind": "page.change",
+          "source_label": "课程目录更新"
+        }
+      }
+    ]
+  }
+}
