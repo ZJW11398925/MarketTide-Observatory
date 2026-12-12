@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 from .contract import (Batch, CapabilityDescriptor, Registration, Registry, Reject,
                        clean_url, page, require, sequence)
+from . import social
 
 FEED_MISSING = ("body","author","engagement","original_query")
 WATCH_MISSING = ("html","processor_history","sales_basis","reviews","listing")
@@ -180,6 +181,7 @@ class Legacy:
 readers = {"feed":Legacy("miniflux",old_entry,{}),
            "watch":Legacy("changedetection",old_watch,{"time_basis":"snapshot_time"})}
 registry = Registry()
+social.register(registry)
 registry.register("miniflux",Registration(
     CapabilityDescriptor(frozenset(["content.seen"]),"entries-v1","entries-1"),
     sequence("miniflux.after_id","entry_id"),entry_id,check_entry,feed))

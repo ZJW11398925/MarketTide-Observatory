@@ -141,6 +141,7 @@ def validate(batch, ctx, entry):
     state = Draft202012Validator(codec.schema, format_checker=formats)
     require(state.is_valid(ctx["state"]) and state.is_valid(cp["state"]), "checkpoint")
     groups = defaultdict(list)
+    require(not (cap.slot_seconds and p["has_more"]), "pagination")
     for r in p["records"]:
         clean_url(r["evidence_url"])
         require(r["payload"]["kind"] in cap.kinds, "capability")
