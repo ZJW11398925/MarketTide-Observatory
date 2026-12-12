@@ -38,7 +38,7 @@ def claim(db, bid, registry):
                 slot = None
             slot = slot or current
             ctx["slot"] = slot.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-            if ctx["state"] == {"completed_slot": ctx["slot"]}:
+            if entry.codec.completed(ctx["state"], ctx["slot"]):
                 return
         ctx["token"] = uuid4()
         db.execute("UPDATE r13.binding SET last_attempt=clock_timestamp() WHERE id=%s", (bid,))

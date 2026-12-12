@@ -90,6 +90,7 @@ class CheckpointCodec:
     schema: dict
     transition: Callable
     version: int = 1
+    completed: Callable | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,7 @@ class Registry(dict):
             and cap.kinds
             and cap.contract == "2.0"
             and 0 < cap.limit <= 100
+            and (cap.slot_seconds == 0 or (cap.slot_seconds > 0 and callable(codec.completed)))
             and (("engagement.sample" not in cap.kinds) or len(cap.metric_scope) == 3)
             and all(callable(fn) for fn in (entry.read, entry.identity, entry.semantics, codec.transition))
             and codec.schema.get("additionalProperties") is False,

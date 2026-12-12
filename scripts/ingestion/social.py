@@ -193,6 +193,7 @@ def detail(namespace, fields, source, version, read, period):
             properties=dict(completed_slot=dict(type=["null", "string"], format="date-time")),
         ),
         transition,
+        completed=lambda state, slot: state.get("completed_slot") == slot,
     )
     cap = CapabilityDescriptor(
         KINDS,
