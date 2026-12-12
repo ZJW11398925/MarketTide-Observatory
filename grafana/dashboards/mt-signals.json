@@ -1,0 +1,139 @@
+{
+  "uid": "mt-signals",
+  "title": "潮汐 · 热点异动",
+  "tags": [
+    "MarketTide",
+    "R1.5"
+  ],
+  "schemaVersion": 39,
+  "timezone": "Asia/Shanghai",
+  "time": {
+    "from": "now-15d",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "links": [
+    {
+      "type": "link",
+      "title": "儿童美育与 AI",
+      "url": "/d/mt-art",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "大学生 AI 学习与应用",
+      "url": "/d/mt-campus",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "主题排行",
+      "url": "/d/mt-themes",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "商品行情",
+      "url": "/d/mt-prices",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "信源健康",
+      "url": "/d/mt-health",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "证据与旧版总览",
+      "url": "/d/markettide",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "互动变化 · 非零相邻差值",
+      "description": "同一绑定、内容、指标及版本的相邻精确读数。保留下降，不跨平台汇总。",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT t.market,e.observed_at,e.previous_at,e.metric_id,e.version,e.raw,e.delta,e.url,e.evidence_id FROM r13.metric_steps e JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id WHERE $__timeFilter(e.observed_at) AND e.delta<>0 ORDER BY e.observed_at DESC LIMIT 150",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "话题变化 · 与上次成功检索相比",
+      "description": "仅比较同一版本查询的单页命中数。第一期无差值，不推算热度。",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "WITH samples AS (SELECT q.market,q.topic,q.code,q.version,r.observed_at,r.id,r.built_at,count(DISTINCT h.native_id) AS n FROM r13.discovery_run r JOIN r13.discovery_query q USING(code,version) LEFT JOIN r13.discovery_hit h ON h.run_id=r.id WHERE r.status<>'failed' AND q.kind='search' GROUP BY q.market,q.topic,q.code,q.version,r.id), diff AS (SELECT *,n-lag(n) OVER(PARTITION BY code,version ORDER BY observed_at,id) AS delta FROM samples) SELECT market,topic,code,version,observed_at,built_at,n,delta FROM diff WHERE $__timeFilter(observed_at) ORDER BY observed_at DESC LIMIT 100",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "公开热榜 · 仅展示来源明确提供的排名和热度",
+      "description": "来源未给出时保留空值。",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT q.platform,r.observed_at,h.title,h.position,h.rank_basis,h.rank,h.heat_raw,h.heat_basis FROM r13.discovery_run r JOIN r13.discovery_query q USING(code,version) JOIN r13.discovery_hit h ON h.run_id=r.id WHERE q.kind='hot' AND $__timeFilter(r.observed_at) ORDER BY r.observed_at DESC,h.position LIMIT 100",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,192 @@
+{
+  "uid": "mt-health",
+  "title": "潮汐 · 信源健康",
+  "tags": [
+    "MarketTide",
+    "R1.5"
+  ],
+  "schemaVersion": 39,
+  "timezone": "Asia/Shanghai",
+  "time": {
+    "from": "now-15d",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "links": [
+    {
+      "type": "link",
+      "title": "儿童美育与 AI",
+      "url": "/d/mt-art",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "大学生 AI 学习与应用",
+      "url": "/d/mt-campus",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "主题排行",
+      "url": "/d/mt-themes",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "热点异动",
+      "url": "/d/mt-signals",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "商品行情",
+      "url": "/d/mt-prices",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "证据与旧版总览",
+      "url": "/d/markettide",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "固定样本 · 有效覆盖率",
+      "description": "每 6 小时检查一次。健康次数除以已到期检查次数，缺测也计入分母。按启动时刻划分 24 小时。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT since AS time,study||' / '||market AS metric,coverage_pct::float8 AS value FROM r13.study_coverage WHERE $__timeFilter(since) ORDER BY 1,2",
+          "rawQuery": true,
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "实验日 · 缺测与上游异常分列",
+      "description": "每 6 小时检查一次。健康次数除以已到期检查次数，缺测也计入分母。按启动时刻划分 24 小时。",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT c.study,c.market,c.day,c.since,c.until,c.sources,c.due,c.due-c.checked AS missed,c.checked-c.healthy AS failed,c.healthy,c.coverage_pct,d.new_content FROM r13.study_coverage c JOIN r13.study_content d USING(study,market,day) WHERE $__timeFilter(c.since) ORDER BY c.since DESC,c.market",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "实时 · 同步成功与源检查时间",
+      "description": "",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT t.market,t.label,b.adapter,b.enabled,b.paused,b.last_error,b.last_success,b.upstream_checked,b.target FROM r13.binding b JOIN r13.topic t ON t.id=b.topic_id WHERE b.ends IS NULL ORDER BY b.enabled DESC,b.last_error NULLS LAST,t.market,t.label",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "发现 · 检索范围与失败记录",
+      "description": "",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT q.market,q.topic,r.version,r.slot,r.observed_at,r.built_at,r.status,r.returned,r.error FROM r13.discovery_run r JOIN r13.discovery_query q USING(code,version) WHERE $__timeFilter(r.observed_at) ORDER BY r.observed_at DESC LIMIT 100",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    }
+  ]
+}

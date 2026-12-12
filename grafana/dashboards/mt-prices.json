@@ -1,0 +1,164 @@
+{
+  "uid": "mt-prices",
+  "title": "潮汐 · 商品行情",
+  "tags": [
+    "MarketTide",
+    "R1.5"
+  ],
+  "schemaVersion": 39,
+  "timezone": "Asia/Shanghai",
+  "time": {
+    "from": "now-15d",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "links": [
+    {
+      "type": "link",
+      "title": "儿童美育与 AI",
+      "url": "/d/mt-art",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "大学生 AI 学习与应用",
+      "url": "/d/mt-campus",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "主题排行",
+      "url": "/d/mt-themes",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "热点异动",
+      "url": "/d/mt-signals",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "信源健康",
+      "url": "/d/mt-health",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "证据与旧版总览",
+      "url": "/d/markettide",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "公开报价 · USD",
+      "description": "仅绘制监测器留存的实际价格点，未变化时不补点。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT e.observed_at AS time,coalesce(p.name,e.url)||' / '||left(o.id::text,8) AS metric,e.price AS value FROM r13.price_steps e JOIN r13.offer o ON o.id=e.offer_id JOIN r13.product p ON p.id=o.product_id WHERE e.currency='USD' AND e.price IS NOT NULL AND $__timeFilter(e.observed_at) ORDER BY 1,2",
+          "rawQuery": true,
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "报价证据 · 同一报价和币种内计算",
+      "description": "页面销量只保留原标签与口径，不能当日成交。",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT t.market,p.name,o.shop,e.observed_at,e.previous_at,e.price,e.currency,e.delta,e.sales_label,e.sales_basis::text,e.evidence_id,e.url FROM r13.price_steps e JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id JOIN r13.offer o ON o.id=e.offer_id JOIN r13.product p ON p.id=o.product_id WHERE $__timeFilter(e.observed_at) ORDER BY e.observed_at DESC LIMIT 150",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "观测名单 · 包含暂停对象",
+      "description": "",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT market,label,target,enabled,paused,last_success,offer_id FROM r13.watchlist WHERE adapter='changedetection' ORDER BY market,label",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    }
+  ]
+}
