@@ -76,8 +76,12 @@ uv run --no-project --python 3.13 --with "jsonschema[format]==4.26.0" python -X 
 >>> def effective(d, when):
 ...     return (d["definition_status"] in {"active","retired"} and instant(d["effective_from"]) <= when
 ...             and (d["effective_to"] is None or when < instant(d["effective_to"])))
->>> def exact_ok(r):
-...     return r["quality"] != "exact" or (re.fullmatch("[0-9]+", r["raw"]) and int(r["raw"]) == r["value"])
+>>> from scripts.ingestion.contract import exact_ok, valid_rating, validator as live_validator
+>>> check = [live_validator.validate(p) for p in pages.values()]
+>>> for name, mutate in variants:
+...     page = deepcopy(pages[name])
+...     _ = mutate(page)
+...     assert not live_validator.is_valid(page)
 >>> def metric_error(items, platform, when, scope, source, source_version):
 ...     seen = set()
 ...     for m in items:
@@ -92,9 +96,6 @@ uv run --no-project --python 3.13 --with "jsonschema[format]==4.26.0" python -X 
 ...             return "definition_period"
 ...         if not exact_ok(m["reading"]):
 ...             return "reading"
->>> def valid_rating(r):
-...     low, high, value = (Decimal(r[k]) for k in ("scale_min", "scale_max", "value"))
-...     return low < high and low <= value <= high
 >>> def sequence(field):
 ...     def check(records, state, ctx):
 ...         positions = [r["record_key"] for r in records]

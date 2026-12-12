@@ -1,6 +1,8 @@
 # MarketTide Observatory · 双域潮汐
 
-面向儿童美育与 AI、大学生 AI 学习与应用的市场观察基础设施。Miniflux 跟踪公开订阅，changedetection.io 保存商品页历史，MarketTide 将两者的证据写入 PostgreSQL。Grafana 提供内容量、商品价格、信源状态和原始链接四个面板。
+面向儿童美育与 AI、大学生 AI 学习与应用的市场观察基础设施。Miniflux 跟踪公开订阅，changedetection.io 保存商品页历史，MarketTide 将证据写入 PostgreSQL。Grafana 保留原四个面板，新增观测证据、报价、绑定健康、互动、发现和监测名单。
+
+**从旧版本升级前请先看 [R1.4 操作与验收记录](docs/r1.4.md)**。已有数据必须先备份和试恢复，再按来源切换。直接启动新 worker 不会自动接管旧数据。
 
 ## 启动
 
@@ -54,7 +56,7 @@ WeRSS 在 [本机 18001 端口](http://127.0.0.1:18001) 提供授权和订阅管
 
 - `docker compose ps -a` 可查看各服务及一次性 bootstrap 作业。bootstrap 应退出 0。同步失败会按来源写入 `source.last_error`，其他来源继续执行。
 - `docker compose stop` 停止服务，`docker compose up -d` 可恢复。保留 `.env` 及具名卷。迁移前停写并备份 PostgreSQL、changedetection 和已启用的账户数据卷。密码轮换需要同时更新数据库角色或组件账户。
-- CI 在临时 Linux 栈中读取受控 RSS 和两版商品页，验证价格历史、重复导入和四项 Grafana 查询。测试夹具只在 CI 的 Compose 覆盖文件中启用。
+- CI 在临时 Linux 栈中读取受控 RSS 和两版商品页，验证价格历史、重复导入、双向逐行对账和 Grafana 查询。测试夹具只在 CI 的 Compose 覆盖文件中启用。
 - 公开仓库保存代码、配置及 DMCP 回执。本机数据、账户和原始会话保存在版本控制之外。
 
 ## 立项与后续验收

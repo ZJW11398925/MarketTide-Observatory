@@ -1,5 +1,12 @@
 **
 !scripts/
 !scripts/*.py
+!scripts/ingestion/
+!scripts/ingestion/*.py
+!docs/
+!docs/r1.3/
+!docs/r1.3/page.schema.json
 !db/
 !db/*.sql
+!db/migrations/
+!db/migrations/*.sql
