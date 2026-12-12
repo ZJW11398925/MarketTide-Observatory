@@ -99,13 +99,18 @@ def monitor(db, hit_id, reviewer):
         key = h["native_id"]
         db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", ("rsshub_video:" + key,))
         b = db.execute(
-            """SELECT id,target FROM r13.binding WHERE adapter='rsshub_video' AND instance='local'
+            """SELECT id,target,enabled,paused,mode FROM r13.binding WHERE adapter='rsshub_video' AND instance='local'
             AND upstream=%s AND ends IS NULL""",
             (key,),
         ).fetchone()
         if b:
             require(b["target"] == h["evidence_url"], "target_changed")
+            require(b["enabled"] and not b["paused"] and b["mode"] == "v2_only", "monitoring_pending")
             bid = b["id"]
+            if db.execute(
+                "SELECT 1 FROM r13.handoff WHERE hit_id=%s AND binding_id=%s", (hit_id, bid)
+            ).fetchone():
+                return bid
         else:
             bid = bridge.create(
                 db,
@@ -124,15 +129,33 @@ def monitor(db, hit_id, reviewer):
                 ),
                 h["rights"],
             )
+        revision = db.execute("SELECT revision FROM r13.checkpoint WHERE binding_id=%s", (bid,)).fetchone()[
+            "revision"
+        ]
     failures = runner.run(db, registry, bid)
     with db.transaction():
+        ready = db.execute(
+            """SELECT 1 FROM r13.binding b JOIN r13.checkpoint cp ON cp.binding_id=b.id
+               WHERE b.id=%s AND cp.revision>%s AND b.enabled AND b.ends IS NULL
+                 AND b.mode='v2_only' AND b.paused IS NULL AND b.last_error IS NULL FOR UPDATE OF b""",
+            (bid, revision),
+        ).fetchone()
         c = db.execute(
             """SELECT DISTINCT cs.content_id FROM r13.content_seen cs JOIN r13.current_evidence e
               ON cs.evidence_id=e.id JOIN r13.content c ON c.id=cs.content_id WHERE e.binding_id=%s
               AND c.namespace='bilibili:video' AND c.native_key=%s""",
             (bid, key),
         ).fetchone()
-        require(c and not failures, "monitoring_pending")
+        require(ready and c and not failures, "monitoring_pending")
+        db.execute(
+            "INSERT INTO r13.topic(market,label) VALUES(%s,%s) ON CONFLICT DO NOTHING",
+            (h["market"], h["topic"]),
+        )
+        db.execute(
+            """INSERT INTO r13.content_topic(content_id,topic_id,basis)
+               SELECT %s,id,'reviewed_handoff' FROM r13.topic WHERE market=%s AND label=%s ON CONFLICT DO NOTHING""",
+            (c["content_id"], h["market"], h["topic"]),
+        )
         db.execute(
             "INSERT INTO r13.handoff(hit_id,binding_id,content_id,reviewed_by) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
             (hit_id, bid, c["content_id"], reviewer),

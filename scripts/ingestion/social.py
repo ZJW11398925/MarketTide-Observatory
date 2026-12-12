@@ -5,9 +5,9 @@ import os
 import re
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from urllib.error import HTTPError
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+from http.client import HTTPConnection
+from urllib.parse import quote, urlsplit
+from urllib.request import urlopen
 
 from defusedxml import ElementTree
 
@@ -144,16 +144,28 @@ def note(ctx):
         re.fullmatch(r"http://(127\.0\.0\.1|localhost|xhs):[0-9]+/api/v1/feeds/detail", url), "unsafe_url"
     )
     body = dict(feed_id=ctx["upstream"], xsec_token=os.environ[ref], load_all_comments=False)
+    token = os.environ.get("XHS_TOKEN")
+    require(token, "auth_expired")
+    # No redirects or proxy forwarding for either credential.
+    endpoint = urlsplit(url)
+    conn = HTTPConnection(endpoint.hostname, endpoint.port, timeout=40)
     try:
-        with urlopen(
-            Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}),
-            timeout=40,
-        ) as response:
+        conn.request(
+            "POST",
+            endpoint.path,
+            json.dumps(body).encode(),
+            {"Content-Type": "application/json", "Authorization": "Bearer " + token},
+        )
+        with conn.getresponse() as response:
+            if response.status != 200:
+                raise Reject(
+                    {401: "auth_expired", 403: "auth_expired", 429: "rate_limited"}.get(
+                        response.status, "transient"
+                    )
+                )
             result = json.load(response)
-    except HTTPError as e:
-        raise Reject(
-            {401: "auth_expired", 403: "auth_expired", 429: "rate_limited"}.get(e.code, "transient")
-        ) from None
+    finally:
+        conn.close()
     require(result.get("success"), "auth_expired")
     data = result["data"]
     obj = data.get("data", data)["note"]
