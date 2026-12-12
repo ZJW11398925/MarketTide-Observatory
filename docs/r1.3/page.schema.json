@@ -1,0 +1,598 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MarketTide R1.3 · normalized page (review draft)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "binding_id",
+    "expected_revision",
+    "next_checkpoint",
+    "has_more",
+    "health",
+    "records"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "2.0"
+    },
+    "binding_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "expected_revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "next_checkpoint": {
+      "$ref": "#/$defs/checkpoint"
+    },
+    "has_more": {
+      "type": "boolean"
+    },
+    "health": {
+      "enum": [
+        "ok",
+        "upstream_warning"
+      ]
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      },
+      "maxItems": 200
+    },
+    "issues": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "upstream_fetch_failed",
+          "unparsed_snapshot",
+          "source_health_unknown"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codec",
+        "version",
+        "state"
+      ],
+      "properties": {
+        "codec": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Validate against the closed state schema of the registered codec and version."
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_key",
+        "subject",
+        "observed_at",
+        "evidence_url",
+        "evidence_grade",
+        "payload"
+      ],
+      "properties": {
+        "record_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "$ref": "#/$defs/identity"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://"
+        },
+        "evidence_grade": {
+          "const": "C"
+        },
+        "payload": {
+          "$ref": "#/$defs/payload"
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "namespace",
+        "key"
+      ],
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "payload": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "title",
+            "published_at"
+          ],
+          "properties": {
+            "kind": {
+              "const": "content.seen"
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "published_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "metrics"
+          ],
+          "properties": {
+            "kind": {
+              "const": "engagement.sample"
+            },
+            "metrics": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/metric_entry"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "price",
+            "in_stock",
+            "sales_label",
+            "source_label"
+          ],
+          "properties": {
+            "kind": {
+              "const": "offer.sample"
+            },
+            "price": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "amount",
+                    "currency"
+                  ],
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "in_stock": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "sales_label": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source_label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sales_basis": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "window",
+                "scope",
+                "raw_basis"
+              ],
+              "properties": {
+                "window": {
+                  "enum": [
+                    "cumulative",
+                    "period",
+                    "unknown"
+                  ]
+                },
+                "scope": {
+                  "enum": [
+                    "offer",
+                    "product",
+                    "shop",
+                    "unknown"
+                  ]
+                },
+                "raw_basis": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "raw_basis": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "window": {
+                        "const": "unknown"
+                      },
+                      "scope": {
+                        "const": "unknown"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "listing": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "brand": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "spec": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sku": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "shop": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "region": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "minProperties": 1
+            },
+            "reviews": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scope"
+              ],
+              "properties": {
+                "scope": {
+                  "enum": [
+                    "offer",
+                    "product",
+                    "shop",
+                    "unknown"
+                  ]
+                },
+                "count": {
+                  "$ref": "#/$defs/metric"
+                },
+                "rating": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "raw",
+                    "value",
+                    "scale_min",
+                    "scale_max"
+                  ],
+                  "properties": {
+                    "raw": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    "scale_min": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    "scale_max": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    }
+                  }
+                }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "count"
+                  ]
+                },
+                {
+                  "required": [
+                    "rating"
+                  ]
+                }
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "sales_label": {
+                    "type": "string"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "sales_basis"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "sales_basis"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "source_label"
+          ],
+          "properties": {
+            "kind": {
+              "const": "page.change"
+            },
+            "source_label": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "metric": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "quality",
+            "value",
+            "raw"
+          ],
+          "properties": {
+            "quality": {
+              "const": "exact"
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "raw": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[0-9]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "quality",
+            "value",
+            "raw"
+          ],
+          "properties": {
+            "quality": {
+              "enum": [
+                "display",
+                "unavailable"
+              ]
+            },
+            "value": {
+              "type": "null"
+            },
+            "raw": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "quality": {
+                    "const": "display"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "raw": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "metric_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric_id",
+        "definition_version",
+        "raw_name",
+        "reading"
+      ],
+      "properties": {
+        "metric_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*[.][a-z][a-z0-9_]*$"
+        },
+        "definition_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "raw_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reading": {
+          "$ref": "#/$defs/metric"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "health": {
+            "const": "upstream_warning"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "issues"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "issues"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "has_more": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "records": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ]
+}

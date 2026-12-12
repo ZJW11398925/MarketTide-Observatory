@@ -1,0 +1,76 @@
+{
+  "contract_version": "2.0",
+  "binding_id": "00000000-0000-4000-8000-000000000006",
+  "expected_revision": 0,
+  "next_checkpoint": {
+    "codec": "demo.continuation",
+    "version": 1,
+    "state": {
+      "continuation": "part-B"
+    }
+  },
+  "has_more": true,
+  "health": "ok",
+  "records": [
+    {
+      "record_key": "capture-37",
+      "subject": {
+        "namespace": "bilibili:video",
+        "key": "video-7"
+      },
+      "observed_at": "2026-12-12T01:00:00Z",
+      "evidence_url": "https://example.org/video/7",
+      "evidence_grade": "C",
+      "payload": {
+        "kind": "content.seen",
+        "title": "虚构视频",
+        "published_at": null
+      }
+    },
+    {
+      "record_key": "capture-37",
+      "subject": {
+        "namespace": "bilibili:video",
+        "key": "video-7"
+      },
+      "observed_at": "2026-12-12T01:00:00Z",
+      "evidence_url": "https://example.org/video/7",
+      "evidence_grade": "C",
+      "payload": {
+        "kind": "engagement.sample",
+        "metrics": [
+          {
+            "metric_id": "bilibili.plays",
+            "definition_version": 1,
+            "raw_name": "播放量",
+            "reading": {
+              "quality": "exact",
+              "value": 3,
+              "raw": "3"
+            }
+          },
+          {
+            "metric_id": "bilibili.coins",
+            "definition_version": 1,
+            "raw_name": "投币",
+            "reading": {
+              "quality": "exact",
+              "value": 3,
+              "raw": "3"
+            }
+          },
+          {
+            "metric_id": "bilibili.danmaku",
+            "definition_version": 1,
+            "raw_name": "弹幕",
+            "reading": {
+              "quality": "exact",
+              "value": 3,
+              "raw": "3"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
