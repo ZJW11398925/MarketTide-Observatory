@@ -74,8 +74,9 @@ def entry_record(ctx,raw,at,grade="C"):
 
 
 def check_entry(group,c,raw):
-    require(len(group)==1 and group[0]==entry_record(c,raw,datetime.fromisoformat(group[0]["observed_at"])),
-            "entry_mismatch")
+    r, = group
+    expected = entry_record(c,raw,datetime.fromisoformat(r["observed_at"]))
+    require(r == dict(expected,observed_at=r["observed_at"]), "entry_mismatch")
 
 
 def feed(ctx):
