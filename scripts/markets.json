@@ -1,0 +1,200 @@
+{
+  "child-art-ai": {
+    "themes": [
+      [
+        "art-class",
+        "美育课堂",
+        "AI 美术课 教师",
+        [
+          "教学",
+          "美育",
+          "美术课",
+          "教案"
+        ]
+      ],
+      [
+        "art-story",
+        "数字绘本",
+        "AI 绘本 制作",
+        [
+          "绘本",
+          "分镜",
+          "插画",
+          "故事板"
+        ]
+      ],
+      [
+        "art-maker",
+        "创意手工",
+        "纸电路 手工",
+        [
+          "美术",
+          "纸电路",
+          "贺卡",
+          "创客"
+        ]
+      ],
+      [
+        "art-literacy",
+        "图像素养",
+        "生成式 AI 美育",
+        [
+          "素养",
+          "美育",
+          "版权",
+          "美术教育"
+        ]
+      ]
+    ],
+    "institutions": [
+      [
+        "中国美术馆",
+        "https://www.namoc.org/"
+      ],
+      [
+        "故宫博物院",
+        "https://www.dpm.org.cn/"
+      ],
+      [
+        "The Met",
+        "https://www.metmuseum.org/"
+      ],
+      [
+        "Art Projects for Kids",
+        "https://artprojectsforkids.org/"
+      ]
+    ],
+    "brands": [
+      "SparkFun",
+      "Faber-Castell",
+      "Chibitronics"
+    ],
+    "candidates": [
+      [
+        "Chibitronics Starter Kit",
+        "https://www.adafruit.com/product/1972"
+      ],
+      [
+        "创意活动桌 · 暂停",
+        "https://www.fabercastell.com/products/deluxe-activity-sensory-table-color-party-633000"
+      ]
+    ],
+    "monitor": [
+      [
+        "亲子美术活动",
+        "https://artfulparent.com/feed/"
+      ],
+      [
+        "美育教学工具候选",
+        "http://www.bilibili.com/video/av114120116412271"
+      ],
+      [
+        "纸电路美术套装",
+        "https://www.sparkfun.com/sparkfun-paper-circuits-kit.html"
+      ]
+    ]
+  },
+  "campus-ai": {
+    "themes": [
+      [
+        "campus-research",
+        "DeepSeek 科研教程",
+        "DeepSeek 入门",
+        [
+          "科研",
+          "知识库",
+          "文献",
+          "论文"
+        ]
+      ],
+      [
+        "campus-agents",
+        "智能体开发",
+        "智能体 开发 教程",
+        [
+          "智能体",
+          "Agent",
+          "工作流",
+          "工具调用"
+        ]
+      ],
+      [
+        "campus-coding",
+        "编程实践",
+        "AI 编程 入门",
+        [
+          "编程",
+          "Python",
+          "代码",
+          "调试"
+        ]
+      ],
+      [
+        "campus-study",
+        "学习工具",
+        "NotebookLM 教程",
+        [
+          "笔记",
+          "复习",
+          "文献",
+          "NotebookLM"
+        ]
+      ]
+    ],
+    "institutions": [
+      [
+        "清华大学",
+        "https://www.tsinghua.edu.cn/"
+      ],
+      [
+        "北京大学",
+        "https://www.pku.edu.cn/"
+      ],
+      [
+        "Microsoft",
+        "https://github.com/microsoft/ai-agents-for-beginners"
+      ],
+      [
+        "Hugging Face",
+        "https://huggingface.co/blog/zh"
+      ]
+    ],
+    "brands": [
+      "Raspberry Pi",
+      "Microsoft",
+      "NVIDIA"
+    ],
+    "candidates": [
+      [
+        "Jetson Orin Nano Super",
+        "https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/"
+      ]
+    ],
+    "monitor": [
+      [
+        "生成式 AI 入门课程更新",
+        "https://github.com/microsoft/generative-ai-for-beginners/commits/main.atom"
+      ],
+      [
+        "智能体课程更新",
+        "https://github.com/microsoft/ai-agents-for-beginners/commits/main.atom"
+      ],
+      [
+        "AI 工具与实践教程候选",
+        "/huggingface/blog-zh"
+      ],
+      [
+        "DeepSeek 科研教程",
+        "http://www.bilibili.com/video/av117749649114861"
+      ],
+      [
+        "DeepSeek 科研教程",
+        "http://www.bilibili.com/video/av117749749652172"
+      ],
+      [
+        "AI 视觉实验器材",
+        "https://www.sparkfun.com/raspberry-pi-ai-camera.html"
+      ]
+    ]
+  }
+}
