@@ -28,9 +28,9 @@ def claim(db, bid, registry):
         if entry and entry.codec.anchor_key:
             key = entry.codec.anchor_key(ctx["state"])
             anchor = db.execute(
-                "SELECT url FROM r13.observation WHERE binding_id=%s AND record_key=%s", (bid, key)
+                "SELECT url,source FROM r13.observation WHERE binding_id=%s AND record_key=%s", (bid, key)
             ).fetchone()
-            ctx["anchor_url"] = anchor["url"] if anchor else None
+            ctx["anchor"] = anchor
         if entry and entry.capabilities.metric_scope:
             ctx["definitions"] = catalog.snapshot(db, entry.capabilities)
         period = entry.capabilities.slot_seconds if entry else 0

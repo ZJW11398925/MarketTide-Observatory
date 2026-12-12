@@ -113,11 +113,15 @@ def feed(ctx):
         head = api("feed", path("feed", ctx["upstream"]) + "/entries?" + probe, instance=ctx["instance"])[
             "entries"
         ]
+        anchor = ctx.get("anchor")
         require(
             head
             and head[0]["id"] == cursor
             and str(head[0]["feed_id"]) == ctx["upstream"]
-            and urlsplit(head[0]["url"])._replace(query="", fragment="").geturl() == ctx.get("anchor_url"),
+            and anchor
+            and urlsplit(head[0]["url"])._replace(query="", fragment="").geturl() == anchor["url"]
+            and head[0].get("title") == anchor["source"]["title"]
+            and same_time(head[0].get("published_at"), anchor["source"]["published_at"]),
             "identity_conflict",
         )
     query = urlencode(dict(after_entry_id=cursor, order="id", direction="asc", limit=100))
@@ -145,6 +149,12 @@ def feed(ctx):
     return Batch(
         page(ctx, records, {"entry_id": cursor}, len(entries) == 100, issues), sources, FEED_MISSING, checked
     )
+
+
+def same_time(left, right):
+    if left is None or right is None:
+        return left is right
+    return datetime.fromisoformat(left) == datetime.fromisoformat(right)
 
 
 def watch_id(r, c):

@@ -65,6 +65,8 @@ jobs:
           docker compose exec -T sync python /tmp/smoke.py 19.95
           sed -i 's/19.95/24.50/' tests/fixtures/product.html
           docker compose exec -T sync python /tmp/smoke.py 24.50
+          feed_id=$(docker compose exec -T db psql -U postgres -d markettide -Atc "SELECT external_id FROM source WHERE kind='feed'")
+          docker compose exec -T sync python scripts/sync.py bind feed "$feed_id" campus-ai "CI feed"
           docker compose exec -T sync python scripts/sync.py once
           docker compose exec -T db psql -U postgres -d markettide -v ON_ERROR_STOP=1 <<'SQL'
           DO $$

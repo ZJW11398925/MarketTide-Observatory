@@ -125,6 +125,9 @@ class Revision(Database):
         self.assertEqual(self.sync_feed(21, 22), 0)
         self.assertEqual(transition(self.db, self.sid, "audit", {})["rows"], 1)
         self.assertEqual(self.count(), 2)
+        self.admin.execute("""UPDATE r13.checkpoint SET state='{"entry_id":999}'""")
+        self.assertFalse(bridge.verified(bridge.audit(self.db, self.bid)))
+        self.admin.execute("""UPDATE r13.checkpoint SET state='{"entry_id":22}'""")
         self.admin.execute("UPDATE observation SET label='corrupt'")
         with self.assertRaisesRegex(Reject, "audit_failed"):
             transition(self.db, self.sid, "audit", {})
@@ -133,9 +136,77 @@ class Revision(Database):
         self.setup_source()
         self.assertEqual(self.sync_feed(21), 0)
         new = URL + "/new"
-        bridge.replace(self.db, registry, self.bid, datetime.now(timezone.utc), new, None, {}, "test")
+        second = bridge.replace(
+            self.db, registry, self.bid, datetime.now(timezone.utc), new, None, {}, "test"
+        )
         self.assertEqual(self.sync_feed(21, target=new), 0)
         self.assertEqual(self.count("content"), 2)
+        self.assertEqual(bridge.audit(self.db, self.bid)["scope"], "frozen")
+        report = bridge.audit(self.db, second)
+        self.assertTrue(bridge.verified(report))
+        self.assertEqual(report["scope"], "independent")
+
+    def test_reused_anchor_even_when_numeric_cursor_catches_up(self):
+        self.setup_source()
+        self.assertEqual(self.sync_feed(21), 0)
+
+        def reused(kind, path, **kw):
+            if "/entries?" not in path:
+                return dict(feed_url=URL)
+            return dict(
+                entries=[
+                    dict(id=21, feed_id=21, url=URL, title="unrelated", published_at="2025-01-01T00:00:00Z")
+                ]
+            )
+
+        with patch.object(adapters, "api", reused):
+            self.assertEqual(runner.run(self.db, registry), 1)
+        self.assertEqual(
+            self.db.execute("SELECT paused FROM r13.binding").fetchone()["paused"], "identity_conflict"
+        )
+        self.assertEqual(self.count(), 1)
+
+    def test_legacy_tail_and_incomplete_watermark(self):
+        self.setup_source()
+        self.assertEqual(self.sync_feed(21), 0)
+        bridge.switch(self.db, self.bid, "legacy")
+        self.db.execute(
+            """INSERT INTO observation(source_id,external_key,observed_at,evidence_url,label)
+              VALUES(%s,'22',now(),%s,'new')""",
+            (self.sid, URL),
+        )
+        with self.assertRaisesRegex(Reject, "audit_failed"):
+            transition(self.db, self.sid, "dual", {})
+        self.db.execute("UPDATE source SET cursor_value=22")
+        report = transition(self.db, self.sid, "dual", {})
+        self.assertEqual((report["scope"], report["rows"]), ("full", 2))
+
+    def test_post_projection_failure_and_lost_acknowledgement(self):
+        self.setup_source()
+        advance = bridge.advance
+
+        def fail_after_write(*args):
+            advance(*args)
+            raise TimeoutError
+
+        with self.feed([21, 22]), patch.object(bridge, "advance", fail_after_write):
+            self.assertEqual(runner.run(self.db, registry), 1)
+        self.assertEqual(
+            [self.count(t) for t in ("evidence", "content", "legacy_observation_map")], [0, 0, 0]
+        )
+        self.assertEqual(transition(self.db, self.sid, "audit", {})["max_key"], 0)
+        transition(self.db, self.sid, "resume", {})
+        real = runner.commit
+
+        def lost_reply(*args):
+            real(*args)
+            raise TimeoutError
+
+        with patch.object(runner, "commit", lost_reply):
+            self.assertEqual(self.sync_feed(21, 22), 1)
+        self.assertEqual(self.sync_feed(21, 22), 0)
+        self.assertEqual(transition(self.db, self.sid, "audit", {})["max_key"], 22)
+        self.assertEqual(self.count(), 2)
 
     def test_reverse_or_reused_ids_pause(self):
         self.setup_source()

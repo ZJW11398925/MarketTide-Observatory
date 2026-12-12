@@ -226,14 +226,28 @@ def advance(db, s, state, warning):
     db.execute("UPDATE r13.legacy_source_map SET common_cursor=%s WHERE source_id=%s", (cursor, s["id"]))
 
 
-def audit(db, bid):
+def audit(db, bid, *, cutover=False):
+    """Audit exactly the shared prefix. A cutover must also reconcile the tail."""
     b = context(db, bid)
     sid = b["source_id"]
-    require(sid is not None, "no_legacy_binding")
+    if sid is None:
+        # Independent streams have no v1 cursor. Check isolation and active evidence
+        # without coercing an opaque checkpoint into a legacy integer.
+        require(b["mode"] == "v2_only", "no_legacy_binding")
+        result = db.execute(
+            """SELECT count(*) AS rows,
+            count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM r13.current_evidence e
+                 WHERE e.observation_id=o.id)) AS missing,
+            count(m.observation_id) AS wrong_identity FROM r13.observation o
+            LEFT JOIN r13.legacy_observation_map m ON m.observation_id=o.id
+            WHERE o.binding_id=%s""",
+            (bid,),
+        ).fetchone()
+        return dict(result, scope="independent", cursor_ok=None)
     s = db.execute("SELECT * FROM public.source WHERE id=%s FOR UPDATE", (sid,)).fetchone()
     check_source(b, s)
     exited = b["mode"] == "v2_only"
-    legacy = b["mode"] == "legacy"
+    legacy = b["mode"] == "legacy" and not cutover
     common = b["common_cursor"]
     result = db.execute(
         """WITH old AS (SELECT * FROM public.observation WHERE source_id=%s
@@ -244,12 +258,14 @@ def audit(db, bid):
         (SELECT count(*) FROM extra) AS extra,
         (SELECT count(*) FROM r13.observation o FULL JOIN r13.legacy_observation_map m ON m.observation_id=o.id
          WHERE (o.binding_id=%s OR m.source_id=%s)
-         AND NOT (%s AND m.source_id IS NULL AND o.record_key::bigint>%s)
+         AND NOT (%s AND m.source_id IS NULL AND
+                  CASE WHEN o.binding_id=%s THEN o.record_key::bigint>%s ELSE false END)
          AND (o.binding_id IS DISTINCT FROM %s
          OR m.source_id IS DISTINCT FROM %s OR o.record_key<>m.external_key)) AS wrong_identity,
         (SELECT coalesce(max(external_key::bigint),0) FROM old) AS max_key""",
-        (sid, legacy, common, sid, bid, sid, exited, common, bid, sid),
+        (sid, legacy, common, sid, bid, sid, exited, bid, common, bid, sid),
     ).fetchone()
+    result["scope"] = "frozen" if exited else "legacy_prefix" if legacy else "full"
     v2 = integer(b["state"])
     result["cursor_ok"] = (
         result["max_key"] == common
@@ -264,12 +280,23 @@ def audit(db, bid):
     ).fetchone()["ok"]
     if exited:
         result["state_ok"] = not s["enabled"]
+        result["cursor_ok"] &= db.execute(
+            """SELECT coalesce(max(record_key::bigint),0)=%s AS ok
+               FROM r13.observation WHERE binding_id=%s""",
+            (v2, bid),
+        ).fetchone()["ok"]
     elif legacy:
-        result["state_ok"] = True  # v1 alone owns live health and enablement
+        result["state_ok"] = db.execute(
+            """SELECT coalesce(max(external_key::bigint),0)=%s AS ok
+               FROM public.observation WHERE source_id=%s""",
+            (s["cursor_value"], sid),
+        ).fetchone()["ok"]
     return result
 
 
 def verified(result):
+    if result.get("scope") == "independent":
+        return not (result["missing"] or result["wrong_identity"])
     return (
         result["cursor_ok"]
         and result["state_ok"]
@@ -331,7 +358,7 @@ def backfill(db, bid, registry, readers, activate=False, size=100):
                 "UPDATE r13.binding SET enabled=%s,last_success=%s,last_error=%s WHERE id=%s",
                 (s["enabled"], s["last_success"], "legacy_error" if s["last_error"] else None, bid),
             )
-            result = audit(db, bid)
+            result = audit(db, bid, cutover=True)
             require(verified(result), "audit_failed")
             if activate:
                 db.execute("UPDATE r13.binding SET mode='dual' WHERE id=%s", (bid,))

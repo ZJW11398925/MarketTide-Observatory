@@ -129,6 +129,7 @@ class Core(Database):
         import sync
         from ingestion import control
 
+        self.add_counter()
         terminal = replace(self.entry.capabilities, empty=True)
 
         def read(ctx):
@@ -145,13 +146,13 @@ class Core(Database):
             patch.object(sync.psycopg, "connect", return_value=connection),
         ):
             self.assertEqual(sync.main(), 0)
-        self.assertEqual(self.count("metric"), 3)
+        self.assertEqual(self.count("metric"), 4)
         self.assertEqual(
             self.db.execute("SELECT state FROM r13.checkpoint").fetchone()["state"],
             {"continuation": "part-B"},
         )
 
-    def test_extension(self):
+    def add_counter(self):
         d = next(d for d in self.extra["definitions"] if d["metric_id"] == "bilibili.coins")
         catalog.publish(self.admin, dict(d, metric_id="bilibili.fixture_count", raw_name="test"))
         self.data["records"][1]["payload"]["metrics"].append(
@@ -162,6 +163,9 @@ class Core(Database):
                 reading=dict(quality="exact", raw="4", value=4),
             )
         )
+
+    def test_extension(self):
+        self.add_counter()
         ctx = runner.claim(self.db, self.bid, self.registry)
         batch = self.entry.read({k: v for k, v in ctx.items() if k != "token"})
         runner.commit(self.db, ctx, batch, self.entry)
@@ -169,11 +173,16 @@ class Core(Database):
         with self.assertRaisesRegex(Reject, "stale_lease"):
             runner.commit(self.db, ctx, batch, self.entry)
         self.assertEqual(self.count(), 1)
-        for filename in ("contract", "runner", "writer"):
-            tree = ast.parse(Path("scripts/ingestion", filename + ".py").read_text("utf8"))
+        for filename in ("ingestion/contract", "ingestion/runner", "ingestion/writer", "sync"):
+            tree = ast.parse(Path("scripts", filename + ".py").read_text("utf8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom):
-                    self.assertNotIn(node.module, ("adapters", "platforms"))
+                    self.assertNotIn((node.module or "").split(".")[-1], ("adapters", "platforms", "social"))
+                    self.assertFalse({"adapters", "platforms", "social"} & {n.name for n in node.names})
+                if isinstance(node, ast.Import):
+                    self.assertFalse(
+                        {"adapters", "platforms", "social"} & {n.name.split(".")[-1] for n in node.names}
+                    )
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):
                     for name in ("miniflux", "changedetection", "xiaohongshu", "bilibili"):
                         self.assertNotIn(name, node.value)
