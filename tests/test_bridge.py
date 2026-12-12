@@ -181,6 +181,41 @@ class Bridge(Database):
             runner.commit(self.db, ctx, entry.read(ctx), registry["changedetection"])
         self.assertEqual(self.count("offer"), 2)
         self.assertEqual(self.count(), 2)
+        self.check_manual_review()
+
+    def check_manual_review(self):
+        self.source("feed")
+        self.rows = self.entries()
+        with patch.object(adapters, "api", self.fake):
+            self.assertEqual(runner.run(self.db, registry, self.bid), 0)
+        db = self.admin
+        db.execute("""INSERT INTO r13.topic(market,label) VALUES('child-art-ai','other')""")
+        db.execute("""INSERT INTO r13.content_topic(content_id,topic_id,basis)
+                   SELECT c.id,t.id,'manual' FROM r13.content c CROSS JOIN r13.topic t WHERE label='other'""")
+        self.assertEqual(self.count("content_topic"), 2)
+        db.execute("INSERT INTO r13.event_content SELECT e.id,c.id FROM r13.event e CROSS JOIN r13.content c")
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            db.execute("INSERT INTO r13.event_content SELECT * FROM r13.event_content")
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+            db.execute("INSERT INTO r13.event_content SELECT id,-1 FROM r13.event")
+        db.execute("""INSERT INTO r13.event_evidence SELECT e.id,c.id FROM r13.event e
+                   CROSS JOIN r13.current_evidence c WHERE c.id<>e.primary_evidence""")
+        self.assertEqual(self.count("event_sources"), 3)
+        db.execute("""INSERT INTO r13.product_review(offer_id,peer_id,evidence_id,peer_evidence,
+                      product_id,decision,reviewer,reason)
+                      SELECT a.offer_id,b.offer_id,a.evidence_id,b.evidence_id,o.product_id,
+                      'confirmed','fixture','same test model and pack'
+                      FROM r13.product_snapshot a JOIN r13.product_snapshot b ON a.evidence_id>b.evidence_id
+                      JOIN r13.offer o ON b.offer_id=o.id""")
+        self.assertEqual(
+            db.execute("SELECT count(DISTINCT resolved_product_id) n FROM r13.reviewed_offer").fetchone()[
+                "n"
+            ],
+            1,
+        )
+        db.execute("""INSERT INTO r13.event_product SELECT DISTINCT e.id,o.resolved_product_id
+                      FROM r13.event e CROSS JOIN r13.reviewed_offer o""")
+        self.assertEqual(self.count("event_product"), 1)
 
     def test_real_schema_examples(self):
         for name, p in fixture("examples").items():
