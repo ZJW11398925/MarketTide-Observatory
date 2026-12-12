@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from . import bridge, writer
+from . import bridge, catalog, writer
 from .contract import Reject, require, validate
 
 
@@ -25,6 +25,14 @@ def claim(db, bid, registry):
         if not ctx:
             return
         entry = registry.get(ctx["adapter"])
+        if entry and entry.codec.anchor_key:
+            key = entry.codec.anchor_key(ctx["state"])
+            anchor = db.execute(
+                "SELECT url FROM r13.observation WHERE binding_id=%s AND record_key=%s", (bid, key)
+            ).fetchone()
+            ctx["anchor_url"] = anchor["url"] if anchor else None
+        if entry and entry.capabilities.metric_scope:
+            ctx["definitions"] = catalog.snapshot(db, entry.capabilities)
         period = entry.capabilities.slot_seconds if entry else 0
         slot = ctx["slot"]
         if period:
@@ -41,7 +49,12 @@ def claim(db, bid, registry):
             if entry.codec.completed(ctx["state"], ctx["slot"]):
                 return
         ctx["token"] = uuid4()
-        db.execute("UPDATE r13.binding SET last_attempt=clock_timestamp() WHERE id=%s", (bid,))
+        # The row version is used only during this short lease. Even an edit
+        # restoring the previous values invalidates an in-flight read.
+        ctx["binding_version"] = db.execute(
+            "UPDATE r13.binding SET last_attempt=clock_timestamp() WHERE id=%s RETURNING xmin::text AS v",
+            (bid,),
+        ).fetchone()["v"]
         db.execute(
             """UPDATE r13.checkpoint SET token=%s,expires=clock_timestamp()+interval '120 seconds',
                       slot=%s WHERE binding_id=%s""",
@@ -54,8 +67,19 @@ def fence(db, ctx):
     return db.execute(
         """SELECT b.failures FROM r13.checkpoint c JOIN r13.binding b ON b.id=c.binding_id
         WHERE b.id=%s AND c.token=%s AND c.revision=%s AND c.expires>clock_timestamp()
-        AND b.enabled AND b.ends IS NULL AND b.paused IS NULL AND b.mode=%s AND b.target=%s FOR UPDATE""",
-        (ctx["id"], ctx["token"], ctx["revision"], ctx["mode"], ctx["target"]),
+        AND b.enabled AND b.ends IS NULL AND b.paused IS NULL AND b.mode=%s AND b.target=%s
+        AND b.xmin::text=%s AND c.state=%s AND c.codec=%s AND c.version=%s FOR UPDATE""",
+        (
+            ctx["id"],
+            ctx["token"],
+            ctx["revision"],
+            ctx["mode"],
+            ctx["target"],
+            ctx["binding_version"],
+            Jsonb(ctx["state"]),
+            ctx["codec"],
+            ctx["version"],
+        ),
     ).fetchone()
 
 
@@ -131,6 +155,7 @@ def run(db, registry, only=None):
                 entry = registry[ctx["adapter"]]
                 request = deepcopy(ctx)
                 del request["token"]
+                del request["binding_version"]
                 batch = entry.read(request)
                 commit(db, ctx, batch, entry)
                 failures += int(batch.page["health"] != "ok")

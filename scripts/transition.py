@@ -43,12 +43,18 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("source", type=int)
     p.add_argument("action", choices=["stage", "dual", "audit", "resume", "legacy", "v2_only"])
-    p.add_argument("--verified-restock", action="store_true")
-    p.add_argument("--producer", choices=["rsshub", "werss", "native", "unknown"], default="unknown")
-    p.add_argument("--platform", default="unknown")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--verified-restock", action="store_true")
+    group.add_argument("--verified-text", action="store_true")
+    p.add_argument("--producer", choices=["rsshub", "werss", "native", "unknown"])
+    p.add_argument("--platform")
     args = p.parse_args()
-    options = dict(producer=args.producer, origin_platform=args.platform)
+    options = {
+        k: v for k, v in dict(producer=args.producer, origin_platform=args.platform).items() if v is not None
+    }
     if args.verified_restock:
         options.update(verified_offer=True, processor="restock_diff")
+    if args.verified_text:
+        options.update(verified_offer=False, processor="text_json_diff")
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True, row_factory=dict_row) as db:
         print(json.dumps(transition(db, args.source, args.action, options)))

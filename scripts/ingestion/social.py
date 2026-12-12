@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 
 from defusedxml import ElementTree
 
+from .catalog import select_version
 from .contract import (
     Batch,
     CapabilityDescriptor,
@@ -54,8 +55,14 @@ def public_results(keyword=None):
         match = re.fullmatch(r"https?://www\.bilibili\.com/video/(av[0-9]+|BV[0-9A-Za-z]+)/?", link)
         require(match, "target_changed")
         # Limit extraction to the route's header. Discard descriptions, creator identifiers and embeds.
-        header = (item.findtext("description") or "").split("<br/><br/>", 1)[0]
-        fields = dict(re.findall(r"(Play|Favorite|Danmaku|Comment):\s*([0-9]+)(?=\s|<|$)", header))
+        header = re.split(r"(?:<br\s*/?>\s*){2}", item.findtext("description") or "", maxsplit=1, flags=re.I)[
+            0
+        ]
+        names = "|".join(map(re.escape, B_FIELDS))
+        fields = {
+            name: value.strip()
+            for name, value in re.findall(rf"(?:^|[>\s])({names}):[ \t]*(.*?)(?=\s+(?:{names}):|<|$)", header)
+        }
         require(fields, "unknown_source_format")
         hits.append(
             dict(
@@ -84,7 +91,7 @@ def facts(ctx, raw, at, slot, namespace, fields):
     metrics = [
         dict(
             metric_id=platform + "." + metric,
-            definition_version=1,
+            definition_version=select_version(ctx["definitions"], platform + "." + metric, at),
             raw_name=name,
             reading=reading(raw["counts"].get(name)),
         )
@@ -180,6 +187,11 @@ def detail(namespace, fields, source, version, read, period):
             "detail_group",
         )
         slot = c["slot"] if period else raw["built"]
+        if period:
+            elapsed = (
+                datetime.fromisoformat(group[0]["observed_at"]) - datetime.fromisoformat(slot)
+            ).total_seconds()
+            require(0 <= elapsed < period, "slot")
         expected = facts(c, raw, group[0]["observed_at"], slot, namespace, fields)
         require(group == expected.page["records"], "detail_mismatch")
 

@@ -45,6 +45,7 @@ class Social(Database):
             version=1,
             state=dict(completed_slot=None),
             slot=r["observed_at"],
+            definitions=catalog.snapshot(self.db, registry["xiaohongshu_detail"].capabilities),
         )
         batch = Batch(p, {r["record_key"]: raw})
         entry = social.detail(

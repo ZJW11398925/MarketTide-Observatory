@@ -52,6 +52,30 @@ def publish(db, d):
         )
 
 
+def snapshot(db, cap):
+    """Supply only the immutable version intervals required by this reader."""
+    platform, scope, source = cap.metric_scope
+    return db.execute(
+        """SELECT metric_id,version,valid_from,valid_to FROM r13.metric_definition
+        WHERE split_part(metric_id,'.',1)=%s AND definition->>'scope'=%s AND definition->>'source'=%s
+        AND source_version=%s AND status IN ('active','retired')""",
+        (platform, scope, source, cap.source_version),
+    ).fetchall()
+
+
+def select_version(definitions, key, at):
+    instant = datetime.fromisoformat(at)
+    matches = [
+        d["version"]
+        for d in definitions
+        if d["metric_id"] == key
+        and d["valid_from"] <= instant
+        and (d["valid_to"] is None or instant < d["valid_to"])
+    ]
+    require(len(matches) == 1, "definition_period")
+    return matches[0]
+
+
 def resolve(db, m, at, cap):
     rows = db.execute(
         """SELECT version,definition FROM r13.metric_definition

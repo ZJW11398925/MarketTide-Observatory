@@ -279,7 +279,9 @@ class Bridge(Database):
         self.source("watch", dict(verified_offer=True))
         ctx = runner.claim(self.db, self.bid, registry)
         ctx["state"] = {"timestamp": 10}
-        with patch.object(adapters, "api", side_effect=[{"url": ctx["target"]}, {"20": True}]):
+        with patch.object(
+            adapters, "api", side_effect=[{"url": ctx["target"], "processor": "restock_diff"}, {"20": True}]
+        ):
             with self.assertRaisesRegex(Reject, "history_gap"):
                 adapters.watch(ctx)
         with patch.object(adapters, "api", return_value={"url": "https://example.org/new"}):

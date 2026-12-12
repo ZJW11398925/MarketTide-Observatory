@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from psycopg.types.json import Jsonb
 
 from . import writer
-from .contract import clean_url, require, safe_evidence
+from .contract import clean_url, digest, require, safe_evidence
 
 
 def create(
@@ -64,12 +64,65 @@ def legacy_config(row, readers, options):
     return registered, {"producer": "unknown", "origin_platform": "unknown", **registered.defaults, **options}
 
 
+def revise_staging(db, b, reader, cap, options):
+    """Correct an unactivated binding. Preserve the old evidence and never delete a mapped row."""
+    settings = {**b["config"], **options}
+    if settings == b["config"]:
+        return
+    require(b["mode"] == "staging", "binding_already_active")
+    safe_evidence(settings)
+    reader.qualify(settings)
+    db.execute("SELECT r13.revise_staging(%s,%s)", (b["id"], Jsonb(settings)))
+    db.execute(
+        "INSERT INTO r13.incident(binding_id,reason,detail) VALUES(%s,'staging_revision',%s)",
+        (b["id"], Jsonb(dict(before=digest(b["config"]), after=digest(settings)))),
+    )
+    b["config"] = settings
+    # Rows committed by an older failed migration may already have an incorrect projection.
+    for row in db.execute(
+        """SELECT v.*,m.observation_id FROM public.observation v
+            JOIN r13.legacy_observation_map m USING(source_id,external_key) WHERE v.source_id=%s""",
+        (b["source_id"],),
+    ):
+        obs = db.execute(
+            "SELECT * FROM r13.observation WHERE id=%s AND binding_id=%s FOR UPDATE",
+            (row["observation_id"], b["id"]),
+        ).fetchone()
+        record, raw, _ = reader.history(b, row)
+        require(
+            obs
+            and obs["source"] == raw
+            and obs["url"] == row["evidence_url"]
+            and obs["grade"] == row["evidence_grade"]
+            and obs["record_key"] == row["external_key"],
+            "staging_source_changed",
+        )
+        prior = db.execute(
+            "SELECT output_hash FROM r13.projection WHERE observation_id=%s AND version=%s",
+            (obs["id"], obs["current_version"]),
+        ).fetchone()
+        if prior["output_hash"] != writer.output_hash([record]):
+            version = db.execute(
+                "SELECT max(version)+1 AS v FROM r13.projection WHERE observation_id=%s", (obs["id"],)
+            ).fetchone()["v"]
+            writer.project(
+                db, b, obs, version, [record], cap, "legacy-v1", digest(settings), obs["current_version"]
+            )
+            db.execute("UPDATE r13.observation SET current_version=%s WHERE id=%s", (version, obs["id"]))
+    revoke(db, b["id"])
+
+
 def stage(db, registry, readers, sid, options):
     with db.transaction():
+        # Use the same binding -> source lock order as page commits.
+        db.execute("SELECT pg_advisory_xact_lock(%s)", (sid,))
+        mapped = db.execute("SELECT * FROM r13.legacy_source_map WHERE source_id=%s", (sid,)).fetchone()
+        b = context(db, mapped["binding_id"]) if mapped else None
         s = db.execute("SELECT * FROM public.source WHERE id=%s FOR UPDATE", (sid,)).fetchone()
         reader, config = legacy_config(s, readers, options)
-        mapped = db.execute("SELECT * FROM r13.legacy_source_map WHERE source_id=%s", (sid,)).fetchone()
         if mapped:
+            check_source(b, s)
+            revise_staging(db, b, reader, registry[b["adapter"]].capabilities, options)
             return mapped["binding_id"]
         bid = create(
             db,
@@ -118,7 +171,9 @@ def check_source(b, s):
         and b["currency"] == s["currency"]
         and b["market"] == s["market"]
         and b["topic"] == s["topic"]
-        and b["original"]["kind"] == s["kind"],
+        and all(
+            b["original"][k] == s[k] for k in ("kind", "market", "topic", "currency", "url", "external_id")
+        ),
         "target_changed",
     )
 
@@ -174,27 +229,43 @@ def advance(db, s, state, warning):
 def audit(db, bid):
     b = context(db, bid)
     sid = b["source_id"]
+    require(sid is not None, "no_legacy_binding")
     s = db.execute("SELECT * FROM public.source WHERE id=%s FOR UPDATE", (sid,)).fetchone()
     check_source(b, s)
+    exited = b["mode"] == "v2_only"
+    legacy = b["mode"] == "legacy"
+    common = b["common_cursor"]
     result = db.execute(
-        """WITH old AS (SELECT * FROM public.observation WHERE source_id=%s),
+        """WITH old AS (SELECT * FROM public.observation WHERE source_id=%s
+                         AND (NOT %s OR external_key::bigint<=%s)),
         new AS (SELECT * FROM r13.compatible_observation WHERE source_id=%s),
         missing AS (TABLE old EXCEPT ALL TABLE new), extra AS (TABLE new EXCEPT ALL TABLE old)
         SELECT (SELECT count(*) FROM old) AS rows,(SELECT count(*) FROM missing) AS missing,
         (SELECT count(*) FROM extra) AS extra,
         (SELECT count(*) FROM r13.observation o FULL JOIN r13.legacy_observation_map m ON m.observation_id=o.id
-         WHERE (o.binding_id=%s OR m.source_id=%s) AND (o.binding_id IS DISTINCT FROM %s
+         WHERE (o.binding_id=%s OR m.source_id=%s)
+         AND NOT (%s AND m.source_id IS NULL AND o.record_key::bigint>%s)
+         AND (o.binding_id IS DISTINCT FROM %s
          OR m.source_id IS DISTINCT FROM %s OR o.record_key<>m.external_key)) AS wrong_identity,
         (SELECT coalesce(max(external_key::bigint),0) FROM old) AS max_key""",
-        (sid, sid, bid, sid, bid, sid),
+        (sid, legacy, common, sid, bid, sid, exited, common, bid, sid),
     ).fetchone()
-    result["cursor_ok"] = result["max_key"] == s["cursor_value"] == b["common_cursor"] == integer(b["state"])
+    v2 = integer(b["state"])
+    result["cursor_ok"] = (
+        result["max_key"] == common
+        and (s["cursor_value"] >= common if legacy else s["cursor_value"] == common)
+        and (v2 >= common if exited else v2 == common)
+    )
     result["state_ok"] = db.execute(
         """SELECT b.enabled=s.enabled AND b.last_success IS NOT DISTINCT FROM s.last_success
        AND (b.last_error IS NULL)=(s.last_error IS NULL) AS ok FROM public.source s,r13.binding b
        WHERE s.id=%s AND b.id=%s""",
         (sid, bid),
     ).fetchone()["ok"]
+    if exited:
+        result["state_ok"] = not s["enabled"]
+    elif legacy:
+        result["state_ok"] = True  # v1 alone owns live health and enablement
     return result
 
 
@@ -220,6 +291,8 @@ def backfill(db, bid, registry, readers, activate=False, size=100):
             s = db.execute("SELECT * FROM public.source WHERE id=%s FOR UPDATE", (sid,)).fetchone()
             check_source(b, s)
             reader = readers[s["kind"]]
+            if s["enabled"]:
+                reader.qualify(b["config"])
             rows = db.execute(
                 """SELECT o.* FROM public.observation o LEFT JOIN r13.legacy_observation_map m
                 USING(source_id,external_key) WHERE o.source_id=%s AND m.observation_id IS NULL
@@ -276,6 +349,15 @@ def switch(db, bid, mode):
             mode in ("legacy", "v2_only") and b["mode"] == "dual" and verified(audit(db, bid)), "audit_failed"
         )
         if mode == "v2_only":
+            db.execute(
+                """INSERT INTO r13.legacy_projection SELECT o.id,o.current_version
+                FROM r13.observation o JOIN r13.legacy_observation_map m ON m.observation_id=o.id
+                WHERE o.binding_id=%s""",
+                (bid,),
+            )
+            db.execute(
+                "UPDATE r13.legacy_source_map SET exited_at=clock_timestamp() WHERE binding_id=%s", (bid,)
+            )
             db.execute("UPDATE public.source SET enabled=false WHERE id=%s", (b["source_id"],))
         db.execute(
             "UPDATE r13.legacy_source_map SET reason=%s WHERE binding_id=%s", ("exit dual: " + mode, bid)

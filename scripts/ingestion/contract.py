@@ -91,6 +91,7 @@ class CheckpointCodec:
     transition: Callable
     version: int = 1
     completed: Callable | None = None
+    anchor_key: Callable | None = None
 
 
 @dataclass(frozen=True)
@@ -215,7 +216,7 @@ def validate(batch, ctx, entry):
     return groups
 
 
-def sequence(name, field):
+def sequence(name, field, *, anchor=False):
     def transition(records, state, ctx):
         keys = [r["record_key"] for r in records]
         require(all(re.fullmatch("[1-9][0-9]*", k) for k in keys), "watermark")
@@ -238,4 +239,5 @@ def sequence(name, field):
             properties={field: dict(type="integer", minimum=0)},
         ),
         transition,
+        anchor_key=(lambda state: str(state[field])) if anchor else None,
     )

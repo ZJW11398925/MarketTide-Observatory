@@ -53,7 +53,24 @@ def offer(db, ctx):
     return oid
 
 
-def project(db, ctx, obs, version, records, cap, parser, config_hash, replaces=None):
+def materialize_offer(db, ctx, eid, p):
+    price = p["price"] or {}
+    db.execute(
+        """INSERT INTO r13.product_snapshot VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)
+               ON CONFLICT(evidence_id) DO NOTHING""",
+        (
+            eid,
+            offer(db, ctx),
+            price.get("amount"),
+            price.get("currency"),
+            p["in_stock"],
+            p["sales_label"],
+            *(Jsonb(p[k]) if p.get(k) else None for k in ("sales_basis", "listing", "reviews")),
+        ),
+    )
+
+
+def project(db, ctx, obs, version, records, cap, parser, config_hash, replaces=None, *, candidate=False):
     db.execute(
         """INSERT INTO r13.projection(observation_id,version,parser,config_hash,input_hash,output_hash,replaces,contract_version)
                   VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
@@ -92,20 +109,8 @@ def project(db, ctx, obs, version, records, cap, parser, config_hash, replaces=N
                     "INSERT INTO r13.metric VALUES(%s,%s,%s,%s,%s,%s)",
                     (eid, m["metric_id"], m["definition_version"], v["raw"], v["quality"], v["value"]),
                 )
-        elif kind == "offer.sample":
-            price = p["price"] or {}
-            db.execute(
-                "INSERT INTO r13.product_snapshot VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                (
-                    eid,
-                    offer(db, ctx),
-                    price.get("amount"),
-                    price.get("currency"),
-                    p["in_stock"],
-                    p["sales_label"],
-                    *(Jsonb(p[k]) if p.get(k) else None for k in ("sales_basis", "listing", "reviews")),
-                ),
-            )
+        elif kind == "offer.sample" and not candidate:
+            materialize_offer(db, ctx, eid, p)
 
 
 def store(db, ctx, records, raw, missing, cap, legacy_time=None):
@@ -197,6 +202,7 @@ def reparse(db, binding, oid, entry, expected, *, activate=False, restore=None):
                     cap.parser,
                     key,
                     expected,
+                    candidate=True,
                 )
         else:
             version = restore
@@ -208,6 +214,13 @@ def reparse(db, binding, oid, entry, expected, *, activate=False, restore=None):
             )
         if activate:
             require(ctx["mode"] == "v2_only", "compatibility_freeze")
+            fact = db.execute(
+                """SELECT id,payload FROM r13.evidence
+                    WHERE observation_id=%s AND version=%s AND kind='offer.sample'""",
+                (oid, version),
+            ).fetchone()
+            if fact:
+                materialize_offer(db, ctx, fact["id"], fact["payload"])
             db.execute(
                 "UPDATE r13.observation SET current_version=%s WHERE id=%s AND current_version=%s",
                 (version, oid, expected),

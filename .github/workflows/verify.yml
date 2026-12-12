@@ -82,7 +82,7 @@ jobs:
           set -a
           source .env
           set +a
-          python scripts/check_dashboard.py http://localhost:13000
+          python scripts/check_dashboard.py http://localhost:13000 --fixture
       - name: Service status on failure
         if: failure()
         run: docker compose ps -a

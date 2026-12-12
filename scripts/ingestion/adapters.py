@@ -6,6 +6,7 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Callable
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit
@@ -84,7 +85,10 @@ def record(key, subject, at, url, payload, grade="C"):
 
 def entry_id(r, c):
     key = r["record_key"]
-    return key, dict(namespace=f"miniflux:{c['instance']}:feed:{c['upstream']}", key=key)
+    namespace = f"miniflux:{c['instance']}:feed:{c['upstream']}"
+    if c.get("generation", 1) > 1:
+        namespace += f":generation:{c['generation']}"
+    return key, dict(namespace=namespace, key=key)
 
 
 def entry_record(ctx, raw, at, grade="C"):
@@ -102,6 +106,20 @@ def check_entry(group, c, raw):
 def feed(ctx):
     meta = target(ctx, "feed")
     cursor = ctx["state"]["entry_id"]
+    if cursor:
+        # Include the last known item in a bounded continuity probe. A reset may
+        # otherwise look like a legitimate empty page, even after IDs catch up.
+        probe = urlencode(dict(after_entry_id=cursor - 1, order="id", direction="asc", limit=1))
+        head = api("feed", path("feed", ctx["upstream"]) + "/entries?" + probe, instance=ctx["instance"])[
+            "entries"
+        ]
+        require(
+            head
+            and head[0]["id"] == cursor
+            and str(head[0]["feed_id"]) == ctx["upstream"]
+            and urlsplit(head[0]["url"])._replace(query="", fragment="").geturl() == ctx.get("anchor_url"),
+            "identity_conflict",
+        )
     query = urlencode(dict(after_entry_id=cursor, order="id", direction="asc", limit=100))
     entries = api("feed", path("feed", ctx["upstream"]) + "/entries?" + query, instance=ctx["instance"])[
         "entries"
@@ -159,12 +177,53 @@ def check_watch(group, c, raw):
         "snapshot_time",
     )
     require(r["payload"] == parse_watch(raw, c), "snapshot_mismatch")
+    if c.get("mode") == "dual":
+        check_legacy_watch(raw, c, r["payload"])
+
+
+def qualify_watch(config):
+    processor = config.get("processor")
+    verified = config.get("verified_offer") is True
+    require(
+        (verified and processor in (None, "restock_diff"))
+        or (not verified and processor == "text_json_diff"),
+        "watch_policy",
+    )
+
+
+def check_legacy_watch(raw, c, payload):
+    """Independent equivalent of v1 watch_rows, using the upstream label only."""
+    qualify_watch(c["config"])
+    label = raw["label"]
+    price = stock = None
+    if c["config"].get("verified_offer"):
+        m = re.fullmatch(r"In Stock: (True|False|None) - Price:\s*([0-9]+(?:\.[0-9]+)?)?", label)
+        if m:
+            stock = {"True": True, "False": False, "None": None}[m[1]]
+            if m[2] and c["currency"]:
+                price = Decimal(m[2])
+            require(payload["kind"] == "offer.sample", "legacy_mismatch")
+    actual = payload.get("price")
+    require(
+        (label, price, stock)
+        == (
+            payload.get("source_label"),
+            Decimal(actual["amount"]) if actual else None,
+            payload.get("in_stock"),
+        ),
+        "legacy_mismatch",
+    )
 
 
 def watch(ctx):
     meta = target(ctx, "watch")
-    if ctx["config"].get("processor"):
-        require(meta["processor"] == ctx["config"]["processor"], "target_changed")
+    if ctx["mode"] == "dual":
+        qualify_watch(ctx["config"])
+    processor = ctx["config"].get("processor") or (
+        "restock_diff" if ctx["config"].get("verified_offer") else None
+    )
+    if processor:
+        require(meta["processor"] == processor, "target_changed")
     issues = ["upstream_fetch_failed"] if meta.get("last_error") else []
     prefix = path("watch", ctx["upstream"]) + "/history"
     history = api("watch", prefix, instance=ctx["instance"])
@@ -245,11 +304,12 @@ class Legacy:
     name: str
     history: Callable
     defaults: dict
+    qualify: Callable = lambda config: None
 
 
 readers = {
     "feed": Legacy("miniflux", old_entry, {}),
-    "watch": Legacy("changedetection", old_watch, {"time_basis": "snapshot_time"}),
+    "watch": Legacy("changedetection", old_watch, {"time_basis": "snapshot_time"}, qualify_watch),
 }
 registry = Registry()
 social.register(registry)
@@ -257,7 +317,7 @@ registry.register(
     "miniflux",
     Registration(
         CapabilityDescriptor(frozenset(["content.seen"]), "entries-v1", "entries-1"),
-        sequence("miniflux.after_id", "entry_id"),
+        sequence("miniflux.after_id", "entry_id", anchor=True),
         entry_id,
         check_entry,
         feed,
