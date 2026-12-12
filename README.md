@@ -1,5 +1,7 @@
 # MarketTide Observatory · 双域潮汐
 
+[R1.5 双市场观测实验与复现说明](docs/r1.5.md) · [儿童美育](http://127.0.0.1:13000/d/mt-art) · [大学生 AI](http://127.0.0.1:13000/d/mt-campus) · [信源健康](http://127.0.0.1:13000/d/mt-health)
+
 面向儿童美育与 AI、大学生 AI 学习与应用的市场观察基础设施。Miniflux 跟踪公开订阅，changedetection.io 保存商品页历史，MarketTide 将证据写入 PostgreSQL。Grafana 保留原四个面板，新增观测证据、报价、绑定健康、互动、发现和监测名单。
 
 **从旧版本升级前请先看 [R1.4 操作与验收记录](docs/r1.4.md)**。已有数据必须先备份和试恢复，再按来源切换。直接启动新 worker 不会自动接管旧数据。
