@@ -38,7 +38,7 @@ def verify_fixture(panels):
     print("Verified Grafana fixture values, evidence parity and USD price delta 4.55")
 
 
-def check(url, fixture=False):
+def check(url, fixture=False, uid="markettide"):
     auth = base64.b64encode(("admin:" + os.environ["GRAFANA_PASSWORD"]).encode()).decode()
 
     def fetch(path, data=None):
@@ -50,7 +50,8 @@ def check(url, fixture=False):
         with urlopen(req, timeout=30) as response:
             return json.load(response)
 
-    board = fetch("/api/dashboards/uid/markettide")["dashboard"]
+    board = fetch("/api/dashboards/uid/" + uid)["dashboard"]
+    print(uid)
     panels = {}
     for panel in board["panels"]:
         query = panel["targets"][0]
@@ -67,9 +68,13 @@ def check(url, fixture=False):
                     dict(zip(fields, row, strict=True)) for row in zip(*frame["data"]["values"], strict=True)
                 )
             panels[panel["id"]] = items
-    if fixture:
+    if fixture and uid == "markettide":
         verify_fixture(panels)
+    if fixture and uid == "mt-prices":
+        assert [Decimal(str(row["price"])) for row in panels[2]] == [Decimal("24.50"), Decimal("19.95")]
+        assert Decimal(str(panels[2][0]["delta"])) == Decimal("4.55")
 
 
 if __name__ == "__main__":
-    check(sys.argv[1].rstrip("/"), "--fixture" in sys.argv[2:])
+    for uid in ("markettide", "mt-art", "mt-campus", "mt-themes", "mt-signals", "mt-prices", "mt-health"):
+        check(sys.argv[1].rstrip("/"), "--fixture" in sys.argv[2:], uid)

@@ -176,3 +176,19 @@ class Social(Database):
             self.assertEqual(bid, monitor(self.db, hid, "fixture"))
         for t in ("discovery_run", "discovery_hit", "handoff", "watchlist", "engagement_snapshot"):
             self.assertEqual(self.count(t), 1)
+        with patch("discover.public_results", return_value=result):
+            other = capture(self.db, "q2", 1, "campus-ai", "other", "search", slot)
+        second = self.db.execute("SELECT id FROM r13.discovery_hit WHERE run_id=%s", (other,)).fetchone()[
+            "id"
+        ]
+        with patch("discover.runner.run", return_value=0):
+            with self.assertRaisesRegex(Reject, "monitoring_pending"):
+                monitor(self.db, second, "fixture")
+        self.assertEqual(self.count("handoff"), 1)
+        with patch("ingestion.social.public_results", return_value=result):
+            self.assertEqual(monitor(self.db, second, "fixture"), bid)
+        self.assertEqual(self.count("content_topic"), 2)
+        self.assertEqual(self.count("binding"), 1)
+        self.db.execute("UPDATE r13.binding SET paused='outside_search_window'")
+        with self.assertRaisesRegex(Reject, "monitoring_pending"):
+            monitor(self.db, hid, "fixture")

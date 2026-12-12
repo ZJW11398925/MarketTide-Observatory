@@ -1,0 +1,386 @@
+{
+  "uid": "mt-campus",
+  "title": "潮汐 · 大学生 AI 学习与应用",
+  "tags": [
+    "MarketTide",
+    "R1.5"
+  ],
+  "schemaVersion": 39,
+  "timezone": "Asia/Shanghai",
+  "time": {
+    "from": "now-15d",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "links": [
+    {
+      "type": "link",
+      "title": "儿童美育与 AI",
+      "url": "/d/mt-art",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "主题排行",
+      "url": "/d/mt-themes",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "热点异动",
+      "url": "/d/mt-signals",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "商品行情",
+      "url": "/d/mt-prices",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "信源健康",
+      "url": "/d/mt-health",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "证据与旧版总览",
+      "url": "/d/markettide",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "内容 · 去重条目",
+      "description": "按本地导入时间，包括基线，跨来源未合并。",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT count(DISTINCT cs.content_id) AS value FROM r13.current_evidence e JOIN r13.content_seen cs ON cs.evidence_id=e.id JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id WHERE $__timeFilter(e.imported_at) AND t.market='campus-ai'",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "互动 · 采样次数",
+      "description": "同一时点的多种指标只计一次。",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT count(*) AS value FROM r13.current_evidence e JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id WHERE e.kind='engagement.sample' AND $__timeFilter(e.observed_at) AND t.market='campus-ai'",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "商品 · 报价数",
+      "description": "按报价身份去重。",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT count(DISTINCT e.offer_id) AS value FROM r13.price_steps e JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id WHERE e.price IS NOT NULL AND $__timeFilter(e.observed_at) AND t.market='campus-ai'",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "实验 · 每日新见内容",
+      "description": "固定样本，跨全历史取首次导入，非当日发布量。无检查且无新内容时为空。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT since AS time,study AS metric,new_content AS value FROM r13.study_content WHERE market='campus-ai' AND $__timeFilter(since) ORDER BY 1,2",
+          "rawQuery": true,
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "实验 · 有效覆盖率",
+      "description": "每 6 小时检查一次。健康次数除以已到期检查次数，缺测也计入分母。按启动时刻划分 24 小时。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT since AS time,study||' / '||market AS metric,coverage_pct::float8 AS value FROM r13.study_coverage WHERE $__timeFilter(since) AND market='campus-ai' ORDER BY 1,2",
+          "rawQuery": true,
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "B 站 · 同一视频播放展示计数",
+      "description": "RSSHub 搜索页读取。离开结果页后停止，折线只连接实测点。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT e.observed_at AS time,b.upstream||' / v'||e.version AS metric,e.value AS value FROM r13.metric_steps e JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id WHERE e.metric_id='bilibili.plays' AND e.quality='exact' AND $__timeFilter(e.observed_at) AND t.market='campus-ai' ORDER BY 1,2",
+          "rawQuery": true,
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "最近内容 · 按首次导入",
+      "description": "",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT * FROM (SELECT t.label AS 主题,cs.title AS 标题,cs.published_at AS 发布,min(e.imported_at) AS 首次导入,e.url AS 来源 FROM r13.current_evidence e JOIN r13.content_seen cs ON cs.evidence_id=e.id JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id WHERE true AND t.market='campus-ai' GROUP BY t.label,cs.content_id,cs.title,cs.published_at,e.url ) seen WHERE $__timeFilter(首次导入) ORDER BY 4 DESC LIMIT 80",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    }
+  ]
+}

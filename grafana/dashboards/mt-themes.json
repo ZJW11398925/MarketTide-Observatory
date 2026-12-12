@@ -1,0 +1,111 @@
+{
+  "uid": "mt-themes",
+  "title": "潮汐 · 主题排行",
+  "tags": [
+    "MarketTide",
+    "R1.5"
+  ],
+  "schemaVersion": 39,
+  "timezone": "Asia/Shanghai",
+  "time": {
+    "from": "now-15d",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "links": [
+    {
+      "type": "link",
+      "title": "儿童美育与 AI",
+      "url": "/d/mt-art",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "大学生 AI 学习与应用",
+      "url": "/d/mt-campus",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "热点异动",
+      "url": "/d/mt-signals",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "商品行情",
+      "url": "/d/mt-prices",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "信源健康",
+      "url": "/d/mt-health",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "证据与旧版总览",
+      "url": "/d/markettide",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "主题排行 · 搜索样本去重数",
+      "description": "按市场、平台分区，受查询次数和过滤词影响。仅为筛选后样本量，非平台热榜。",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "WITH counts AS (SELECT q.market,q.platform,q.code,q.version,q.topic,count(DISTINCT r.id) AS runs,count(DISTINCT h.native_id) AS hits,count(DISTINCT a.content_id) AS tracked FROM r13.discovery_query q JOIN r13.discovery_run r USING(code,version) LEFT JOIN r13.discovery_hit h ON h.run_id=r.id LEFT JOIN r13.handoff a ON a.hit_id=h.id WHERE q.kind='search' AND r.status<>'failed' AND $__timeFilter(r.observed_at) GROUP BY 1,2,3,4,5) SELECT market,platform,dense_rank() OVER(PARTITION BY market,platform ORDER BY hits DESC) AS 样本序位,topic,code,version,runs,hits,tracked FROM counts ORDER BY 1,2,3,4",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "发现与交接 · 保留页内位置",
+      "description": "",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT r.observed_at,q.topic,q.spec->>'keyword' AS 关键词,h.position,h.rank_basis,h.title,h.evidence_url,h.id AS hit_id,a.reviewed_at,a.binding_id FROM r13.discovery_hit h JOIN r13.discovery_run r ON r.id=h.run_id JOIN r13.discovery_query q USING(code,version) LEFT JOIN r13.handoff a ON a.hit_id=h.id WHERE $__timeFilter(r.observed_at) ORDER BY 1 DESC,4 LIMIT 150",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    }
+  ]
+}
