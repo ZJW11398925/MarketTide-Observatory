@@ -10,7 +10,14 @@
       "window": "platform_reported_unknown_window",
       "scope": "note",
       "basis": "upstream_type_mapping",
-      "deduplication": "unknown"
+      "deduplication": "unknown",
+      "source_schema_version": "fixture-1",
+      "definition_status": "active",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "supersedes_version": null,
+      "verification_evidence": "fixture-only",
+      "verified_at": "2026-01-01T00:00:00Z"
     },
     {
       "metric_id": "xiaohongshu.favorites",
@@ -22,7 +29,14 @@
       "window": "platform_reported_unknown_window",
       "scope": "note",
       "basis": "upstream_type_mapping",
-      "deduplication": "unknown"
+      "deduplication": "unknown",
+      "source_schema_version": "fixture-1",
+      "definition_status": "active",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "supersedes_version": null,
+      "verification_evidence": "fixture-only",
+      "verified_at": "2026-01-01T00:00:00Z"
     },
     {
       "metric_id": "xiaohongshu.comments",
@@ -34,7 +48,14 @@
       "window": "platform_reported_unknown_window",
       "scope": "note",
       "basis": "upstream_type_mapping",
-      "deduplication": "unknown"
+      "deduplication": "unknown",
+      "source_schema_version": "fixture-1",
+      "definition_status": "active",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "supersedes_version": null,
+      "verification_evidence": "fixture-only",
+      "verified_at": "2026-01-01T00:00:00Z"
     },
     {
       "metric_id": "xiaohongshu.shares",
@@ -46,7 +67,14 @@
       "window": "platform_reported_unknown_window",
       "scope": "note",
       "basis": "upstream_type_mapping",
-      "deduplication": "unknown"
+      "deduplication": "unknown",
+      "source_schema_version": "fixture-1",
+      "definition_status": "active",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "supersedes_version": null,
+      "verification_evidence": "fixture-only",
+      "verified_at": "2026-01-01T00:00:00Z"
     },
     {
       "metric_id": "bilibili.plays",
@@ -58,7 +86,14 @@
       "window": "platform_reported_unknown_window",
       "scope": "video",
       "basis": "synthetic_fixture",
-      "deduplication": "unknown"
+      "deduplication": "unknown",
+      "source_schema_version": "fixture-1",
+      "definition_status": "active",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "supersedes_version": null,
+      "verification_evidence": "fixture-only",
+      "verified_at": "2026-01-01T00:00:00Z"
     },
     {
       "metric_id": "bilibili.coins",
@@ -70,7 +105,14 @@
       "window": "platform_reported_unknown_window",
       "scope": "video",
       "basis": "synthetic_fixture",
-      "deduplication": "unknown"
+      "deduplication": "unknown",
+      "source_schema_version": "fixture-1",
+      "definition_status": "active",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "supersedes_version": null,
+      "verification_evidence": "fixture-only",
+      "verified_at": "2026-01-01T00:00:00Z"
     },
     {
       "metric_id": "bilibili.danmaku",
@@ -82,7 +124,14 @@
       "window": "platform_reported_unknown_window",
       "scope": "video",
       "basis": "synthetic_fixture",
-      "deduplication": "unknown"
+      "deduplication": "unknown",
+      "source_schema_version": "fixture-1",
+      "definition_status": "active",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "supersedes_version": null,
+      "verification_evidence": "fixture-only",
+      "verified_at": "2026-01-01T00:00:00Z"
     },
     {
       "metric_id": "douyin.plays",
@@ -94,7 +143,14 @@
       "window": "platform_reported_unknown_window",
       "scope": "video",
       "basis": "synthetic_fixture",
-      "deduplication": "unknown"
+      "deduplication": "unknown",
+      "source_schema_version": "fixture-1",
+      "definition_status": "active",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "supersedes_version": null,
+      "verification_evidence": "fixture-only",
+      "verified_at": "2026-01-01T00:00:00Z"
     }
   ],
   "comparison_groups": [

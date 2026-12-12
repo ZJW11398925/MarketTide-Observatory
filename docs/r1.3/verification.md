@@ -64,63 +64,131 @@ uv run --no-project --python 3.13 --with "jsonschema[format]==4.26.0" python -X 
 
 ```
 
-## 语义层：由绑定和目录决定的规则
+## 语义层与注册边界
 
-以下检查针对已知夹具。绑定上下文独立提供预期平台、codec 和 revision。epoch 校验逐条检查时间戳，页末水位核对最后一条；feed ID 示例按升序核对页末。真实 reader 还需用持久化前水位、时隙、租约和令牌验证推进，属于 A4/A7。样例限定使用 example.org，实际适配器应执行各平台的 URL 脱敏规则。
+下列断言仅用于复核文档夹具。领取上下文由独立测试数据给出，含目标、上次进度与预期页标识。每个 codec 声明自己的封闭状态与推进规则。新的字符串分页夹具在公共校验函数定义后注册，模拟上游确认的续页标识。真实采集器还须按 A7 核对领取令牌及事务内的实际进度。
 
 ```pycon
->>> contexts = {
-...     "werss-via-miniflux": ("miniflux.after_id", None),
-...     feed: ("miniflux.after_id", None),
-...     note: ("xhs.poll_slot", "xiaohongshu"),
-...     watch: ("changedetection.epoch", None),
-...     text: ("changedetection.epoch", None),
-... }
+>>> import re
+>>> instant = datetime.fromisoformat
 >>> definitions = {(d["metric_id"], d["definition_version"]): d for d in extra["definitions"]}
 >>> assert len(definitions) == len(extra["definitions"])
->>> def metric_error(items, platform):
+>>> def effective(d, when):
+...     return (d["definition_status"] in {"active","retired"} and instant(d["effective_from"]) <= when
+...             and (d["effective_to"] is None or when < instant(d["effective_to"])))
+>>> def exact_ok(r):
+...     return r["quality"] != "exact" or (re.fullmatch("[0-9]+", r["raw"]) and int(r["raw"]) == r["value"])
+>>> def metric_error(items, platform, when, scope, source, source_version):
 ...     seen = set()
 ...     for m in items:
 ...         key = m["metric_id"]
 ...         if key in seen:
 ...             return "duplicate_metric"
 ...         seen.add(key)
-...         definition = definitions.get((key, m["definition_version"]))
-...         if not definition or key.split(".")[0] != platform or m["raw_name"] != definition["raw_name"]:
+...         d = definitions.get((key, m["definition_version"]))
+...         if not d or key.split(".")[0] != platform or (d["raw_name"],d["scope"],d["source"]) != (m["raw_name"],scope,source):
 ...             return "metric_definition"
+...         if d['source_schema_version'] != source_version or not effective(d, when):
+...             return "definition_period"
+...         if not exact_ok(m["reading"]):
+...             return "reading"
+>>> def valid_rating(r):
+...     low, high, value = (Decimal(r[k]) for k in ("scale_min", "scale_max", "value"))
+...     return low < high and low <= value <= high
+>>> def sequence(field):
+...     def check(records, state, ctx):
+...         positions = [r["record_key"] for r in records]
+...         if any(not re.fullmatch("[1-9][0-9]*", k) for k in positions):
+...             return False
+...         ids = list(map(int,positions))
+...         return (type(state.get(field)) is int and ids == sorted(set(ids))
+...                 and ids[0] > ctx["previous"][field] and state == {field:ids[-1]})
+...     return check
+>>> def check_slot(records, state, ctx):
+...     slot = ctx["slot"]
+...     previous = ctx["previous"]["completed_slot"]
+...     return (state == {"completed_slot":slot} and (previous is None or instant(slot) > instant(previous))
+...             and all(r["record_key"] == ctx["target"]+"@"+slot for r in records))
+>>> def fixed_subject(record, ctx):
+...     return record["subject"] == {"namespace":ctx["namespace"],"key":ctx["target"]}
+>>> def feed_subject(record, ctx):
+...     return record["subject"] == {"namespace":ctx["namespace"],"key":record["record_key"]}
+>>> def watch_time(record, ctx):
+...     if not re.fullmatch("[1-9][0-9]*", record["record_key"]) or int(record["record_key"]) != instant(record["observed_at"]).timestamp():
+...         return "snapshot_time"
+>>> def detail(records):
+...     if len(records) != 2 or {r["payload"]["kind"] for r in records} != {"content.seen","engagement.sample"}:
+...         return "fact_set"
+...     if len({(r["record_key"],r["observed_at"],r["evidence_url"]) for r in records}) != 1:
+...         return "group"
+>>> slot = "2026-12-12T01:00:00Z"
+>>> def context(n, codec, namespace, previous, **kw):
+...     return dict(binding_id=f"00000000-0000-4000-8000-{n:012}",revision=0,source_version='fixture-1',profile=n,codec=(codec,1),namespace=namespace,previous=previous,**kw)
+>>> contexts = {
+...     "werss-via-miniflux":context(1,"miniflux.after_id","miniflux:demo:feed:11",{"entry_id":20}),
+...     feed:context(2,"miniflux.after_id","miniflux:demo:feed:12",{"entry_id":20}),
+...     note:context(3,"xhs.poll_slot","xiaohongshu:note",{"completed_slot":None},target="note-7",slot=slot,metric_scope=("xiaohongshu","note","detail.interactInfo")),
+...     watch:context(4,"changedetection.epoch","changedetection:demo:watch",{"timestamp":0},target="watch-3"),
+...     text:context(5,"changedetection.epoch","changedetection:demo:watch",{"timestamp":0},target="watch-4"),
+... }
+>>> def policy(kinds, identity, transition, *, group=None, check=None, empty=True, more=True):
+...     return dict(kinds=kinds,identity=identity,transition=transition,group=group,check=check,empty=empty,more=more)
+>>> codec_examples = {
+...     ("miniflux.after_id",1):policy({"content.seen"},feed_subject,sequence("entry_id")),
+...     ("changedetection.epoch",1):policy({"offer.sample","page.change"},fixed_subject,sequence("timestamp"),check=watch_time),
+...     ("xhs.poll_slot",1):policy({"content.seen","engagement.sample"},fixed_subject,check_slot,group=detail,empty=False,more=False),
+... }
+>>> registry = {(ctx["profile"],ctx["codec"]):codec_examples[ctx["codec"]] for ctx in contexts.values()}
 >>> def page_error(name, page):
-...     codec, platform = contexts[name]
-...     if (page["binding_id"], page["expected_revision"]) != (pages[name]["binding_id"], 0):
+...     ctx, cp = contexts[name], page["next_checkpoint"]
+...     if (page["binding_id"],page["expected_revision"]) != (ctx["binding_id"],ctx["revision"]):
 ...         return "binding"
-...     cp = page["next_checkpoint"]
-...     if (cp["codec"], cp["version"]) != (codec, 1):
+...     rules = registry.get((ctx["profile"],ctx["codec"]))
+...     if not rules or (cp["codec"],cp["version"]) != ctx["codec"]:
 ...         return "checkpoint"
-...     keys, positions = set(), []
-...     for record in page["records"]:
-...         fact, key = record["payload"], record["record_key"]
-...         identity = (page["binding_id"], fact["kind"], key)
+...     records, state = page["records"], cp["state"]
+...     if not records:
+...         if not rules["empty"] or page["has_more"] or json.dumps(state,sort_keys=True) != json.dumps(ctx["previous"],sort_keys=True):
+...             return "empty_page"
+...         return None
+...     if page["has_more"] and not rules["more"]:
+...         return "pagination"
+...     keys = set()
+...     for record in records:
+...         fact = record["payload"]
+...         identity = (page["binding_id"], fact["kind"], record["record_key"])
 ...         if identity in keys:
 ...             return "duplicate_record"
 ...         keys.add(identity)
 ...         url = urlsplit(record["evidence_url"])
 ...         if url.hostname != "example.org" or url.username or url.password or url.query or url.fragment:
 ...             return "unsafe_fixture_url"
-...         if codec == "changedetection.epoch":
-...             if Decimal(key) != Decimal(str(datetime.fromisoformat(record["observed_at"]).timestamp())):
-...                 return "snapshot_time"
-...             positions.append(int(key))
-...         elif codec == "miniflux.after_id":
-...             positions.append(int(key))
-...         elif key != record["subject"]["key"] + "@" + str(cp["state"].get("completed_slot")):
-...             return "slot"
-...         if fact["kind"] == "engagement.sample":
-...             error = metric_error(fact["metrics"], platform)
+...         if fact["kind"] not in rules["kinds"]:
+...             return "capability"
+...         if not rules["identity"](record,ctx):
+...             return "target"
+...         if rules["check"]:
+...             error = rules["check"](record,ctx)
 ...             if error:
 ...                 return error
-...     if positions:
-...         field = "timestamp" if codec == "changedetection.epoch" else "entry_id"
-...         if positions != sorted(set(positions)) or cp["state"] != {field: positions[-1]}:
-...             return "watermark"
+...         if fact["kind"] == "engagement.sample":
+...             platform, scope, source = ctx["metric_scope"]
+...             error = metric_error(fact["metrics"],platform,instant(record["observed_at"]),scope,source,ctx['source_version'])
+...             if error:
+...                 return error
+...         reviews = fact.get("reviews",{})
+...         if "count" in reviews and not exact_ok(reviews["count"]):
+...             return "reading"
+...         if "rating" in reviews and not valid_rating(reviews["rating"]):
+...             return "rating"
+...     if len({k[2] for k in keys}) > 100:
+...         return "page_limit"
+...     if rules["group"]:
+...         error = rules["group"](records)
+...         if error:
+...             return error
+...     if not rules["transition"](records,state,ctx):
+...         return "watermark"
 >>> assert all(page_error(name, page) is None for name, page in pages.items())
 >>> def reject_semantically(name, mutate, expected):
 ...     page = deepcopy(pages[name])
@@ -138,50 +206,116 @@ uv run --no-project --python 3.13 --with "jsonschema[format]==4.26.0" python -X 
 >>> reject_semantically(watch, lambda p: p["records"][0].update(observed_at="2026-12-12T01:00:01Z"), "snapshot_time")
 >>> reject_semantically(watch, lambda p: p["next_checkpoint"]["state"].update(timestamp=0), "watermark")
 >>> reject_semantically(note, lambda p: p["records"][0].update(evidence_url="https://example.org/a?xsec_token=fixture"), "unsafe_fixture_url")
+>>> def mix_notes(p):
+...     p["records"][1]["subject"]["key"] = "note-8"
+...     p["records"][1]["record_key"] = "note-8@" + slot
+>>> reject_semantically(note, mix_notes, "target")
+>>> reject_semantically(note, lambda p:p["records"].pop(), "fact_set")
+>>> reject_semantically(note, lambda p:p["next_checkpoint"]["state"].update(token="fixture"), "watermark")
+>>> reject_semantically(feed, lambda p:p["records"][0].update(payload=payload(pages[watch])), "capability")
+>>> reject_semantically(note, lambda p:reading(p,1).update(raw="9"), "reading")
+>>> empty = dict(pages[feed], records=[], next_checkpoint={"codec":"miniflux.after_id","version":1,"state":{"entry_id":20}})
+>>> validator.validate(empty)
+>>> assert page_error(feed,empty) is None
+>>> assert page_error(feed,dict(empty,next_checkpoint=dict(empty["next_checkpoint"],state={"entry_id":999999}))) == "empty_page"
+>>> bad = deepcopy(pages[note])
+>>> reading(bad,1).update(raw="1.2万+")
+>>> assert not validator.is_valid(bad)
 
 ```
 
-记录身份按 (binding_id, kind, record_key) 判断；同一笔记的两种事实可共享 record_key。跨页重放须查询已提交证据：同键同规范化事实复用，同键异文报冲突。指标身份仅按同一快照内的 metric_id 判断；即使读数不同或定义版本不同，第二项仍重复。JSON Schema 的 uniqueItems 无法表达这一部分键约束。
+## 字符串游标及扩展指标
 
-## 扩展与比较的对照
+[合成数据页](extension-page.json)以视频指标演示新注册项。夹具声明单目标、单次观测、两个事实和一个非敏感续页标识。测试中使用预先给定的上游结果校验游标，实际适配器需按来源核验续页链路。
 
-B 站和抖音在此验证载荷与指标目录，未创建在线绑定或新适配器。商品扩展示例提供同次采样的字段；基础 restock 样例仍保留空销量和缺省评价。对评分使用十进制核对量表。
+```pycon
+>>> def continuation(records,state,ctx):
+...     return (state == {"continuation":ctx["next"]} and ctx["next"] not in ctx["seen"]
+...             and all(r["record_key"] == ctx["capture"] for r in records))
+>>> pages["video"] = read("extension-page.json")
+>>> contexts["video"] = context(6,"demo.continuation","bilibili:video",{"continuation":"part-A"},target="video-7",next="part-B",seen={"part-A"},capture="capture-37",metric_scope=("bilibili","video","synthetic.video"))
+>>> validator.validate(pages["video"])
+>>> assert page_error("video",pages["video"]) == "checkpoint"
+>>> registry[(6,("demo.continuation",1))] = policy({"content.seen","engagement.sample"},fixed_subject,continuation,group=detail,empty=False)
+>>> assert page_error("video",pages["video"]) is None
+>>> reject_semantically("video",lambda p:p["next_checkpoint"]["state"].update(continuation="part-A"),"watermark")
+>>> reject_semantically("video",lambda p:p["next_checkpoint"]["state"].update(secret="fixture"),"watermark")
+>>> expanded = deepcopy(pages["video"])
+>>> new_id = "bilibili.fixture_count"
+>>> payload(expanded,1)["metrics"].append(dict(metric_id=new_id,definition_version=1,raw_name="测试计数",reading=dict(quality="exact",raw="4",value=4)))
+>>> validator.validate(expanded)
+>>> assert page_error("video",expanded) == "metric_definition"
+>>> definitions[new_id,1] = dict(definitions["bilibili.coins",1],metric_id=new_id,raw_name="测试计数",meaning="合成计数",unit="次")
+>>> assert page_error("video",expanded) is None
+>>> assert metric_error(payload(expanded,1)["metrics"],"bilibili",instant(slot),"video","synthetic.video","wrong-version") == "definition_period"
+
+```
+
+## 指标生效与授权对照
+
+语义组中的真实候选仍待核实。下文只在独立的合成目录里假定两个指标已有一致的计数口径。查询接收已经通过采集校验的样本、受控目录、方法注册表和操作名。适用窗口取自样本采样时绑定的定义版本；本例限相同时点与已证明相同的滚动窗口。缺失上下文时拒绝比较。
 
 ```pycon
 >>> fragment = {"$schema": schema["$schema"], "$defs": schema["$defs"], "$ref":"#/$defs/payload"}
 >>> facts = Draft202012Validator(fragment, format_checker=fmt)
+>>> at = instant(slot)
 >>> for platform, fact in extra["metric_samples"].items():
 ...     facts.validate(fact)
-...     assert metric_error(fact["metrics"], platform) is None
+...     assert metric_error(fact["metrics"],platform,at,"video","synthetic.video","fixture-1") is None
 >>> assert len(extra["metric_samples"]["bilibili"]["metrics"]) == 3
->>> assert metric_error(extra["metric_samples"]["douyin"]["metrics"], "bilibili") == "metric_definition"
+>>> assert metric_error(extra["metric_samples"]["douyin"]["metrics"],"bilibili",at,"video","synthetic.video","fixture-1") == "metric_definition"
 >>> group, = extra["comparison_groups"]
->>> assert set(group["members"]) == {"bilibili.plays@1","douyin.plays@1"}
 >>> assert group["status"] == "candidate" and group["approved_comparisons"] == []
->>> def can_compare(group, members, operation, context, at):
-...     if group["status"] != "reviewed" or not members <= set(group["members"]):
+>>> pair = sorted(group["members"])
+>>> samples = [dict(f["metrics"][0],observed_at=slot) for f in extra["metric_samples"].values()]
+>>> directory = {f"{k}@{v}":dict(d,window="24h",deduplication="same_fixture_rule") for (k,v),d in definitions.items()}
+>>> methods = {"aligned@1":("trend","video","播放","24h","same_fixture_rule")}
+>>> def can_compare(g, rows, operation, now, catalog):
+...     if g["status"] != "reviewed" or len(rows) != 2:
 ...         return False
-...     return any(set(rule["pair"]) == members and rule["operation"] == operation
-...                and rule["context"] == context and rule["status"] == "approved"
-...                and rule["reviewer"] and rule["evidence_ref"]
-...                and datetime.fromisoformat(rule["from"]) <= at < datetime.fromisoformat(rule["until"])
-...                for rule in group["approved_comparisons"])
->>> pair = set(group["members"])
->>> at = datetime.fromisoformat("2026-12-12T01:00:00Z")
->>> assert not can_compare(group, pair, "trend", "fixture/exact", at)
->>> rule = dict(pair=sorted(pair), operation="trend", context="fixture/exact", status="approved",
-...             reviewer="fixture", evidence_ref="fixture-only", until="2026-12-13T00:00:00Z")
+...     refs = sorted(f"{r['metric_id']}@{r['definition_version']}" for r in rows)
+...     if len(set(refs)) != 2 or not set(refs) <= set(g["members"]):
+...         return False
+...     if len({instant(r["observed_at"]) for r in rows}) != 1:
+...         return False
+...     contexts_seen = set()
+...     for row in rows:
+...         d = catalog.get(f"{row['metric_id']}@{row['definition_version']}")
+...         if not d or not effective(d, instant(row["observed_at"])) or d["definition_status"] != "active":
+...             return False
+...         if row["reading"]["quality"] != "exact" or not exact_ok(row["reading"]):
+...             return False
+...         contexts_seen.add((operation,d["scope"],d["unit"],d["window"],d["deduplication"]))
+...     for rule in g["approved_comparisons"]:
+...         method = methods.get(rule.get("method"))
+...         if (method and contexts_seen == {method} and sorted(rule["pair"]) == refs
+...             and rule["group"] == (g["id"],g["version"]) and rule["operation"] == operation
+...             and rule["status"] == "approved" and rule["reviewer"] and rule["evidence_ref"]
+...             and instant(rule["from"]) <= now < instant(rule["until"])):
+...             return True
+...     return False
+>>> rule = dict(pair=pair,group=(group["id"],group["version"]),operation="trend",method="aligned@1",status="approved",
+...             reviewer="fixture",evidence_ref="fixture-only",until="2026-12-13T00:00:00Z")
 >>> rule["from"] = "2026-12-12T00:00:00Z"
->>> synthetic = dict(group, status="reviewed", approved_comparisons=[rule])
->>> assert can_compare(synthetic, pair, "trend", "fixture/exact", at)
->>> assert not can_compare(synthetic, pair, "sum", "fixture/exact", at)
->>> assert not can_compare(synthetic, pair, "trend", "fixture/display", at)
->>> assert not can_compare(synthetic, pair, "trend", "fixture/exact", datetime.fromisoformat(rule["until"]))
+>>> approved = dict(group,status="reviewed",approved_comparisons=[rule])
+>>> assert not can_compare(group,samples,"trend",at,directory)
+>>> assert can_compare(approved,samples,"trend",at,directory)
+>>> assert not can_compare(approved,samples,"sum",at,directory)
+>>> assert not can_compare(approved,samples,"trend",instant(rule["until"]),directory)
+>>> assert not can_compare(approved,samples,"trend",at,{**directory,pair[0]:dict(directory[pair[0]],scope="other")})
+>>> assert not can_compare(approved,samples,"trend",at,{**directory,pair[0]:dict(directory[pair[0]],deduplication="unknown")})
+>>> assert not can_compare(dict(approved,version=2),samples,"trend",at,directory)
+>>> for invalid in (dict(rule,method="unregistered@1"), dict(rule,status="revoked"), {k:v for k,v in rule.items() if k!="method"}):
+...     assert not can_compare(dict(approved,approved_comparisons=[invalid]),samples,"trend",at,directory)
+>>> display = dict(samples[0],reading={"quality":"display","raw":"1万+","value":None})
+>>> assert not can_compare(approved,[display,samples[1]],"trend",at,directory)
+>>> assert not can_compare(approved,samples,"trend",at,{**directory,pair[0]:dict(directory[pair[0]],window="7d")})
+>>> assert not can_compare(approved,[dict(samples[0],definition_version=2),samples[1]],"trend",at,directory)
+>>> old = dict(directory[pair[0]],definition_status="retired",effective_to=slot)
+>>> new = dict(old,definition_version=2,definition_status="active",effective_from=slot,effective_to=None,supersedes_version=1)
+>>> assert effective(old,instant("2026-12-12T00:59:59Z")) and not effective(old,at) and effective(new,at)
 >>> offer = extra["offer_sample"]
 >>> facts.validate(offer)
->>> def valid_rating(r):
-...     low, high, value = (Decimal(r[k]) for k in ("scale_min", "scale_max", "value"))
-...     return low < high and low <= value <= high
 >>> assert valid_rating(offer["reviews"]["rating"])
 >>> assert not valid_rating(dict(offer["reviews"]["rating"], value="6"))
 >>> no_basis = deepcopy(offer)

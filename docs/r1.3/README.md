@@ -6,6 +6,7 @@
 
 | 评审入口 | 要回答的问题 |
 | --- | --- |
+| [第三轮评审与验收](third-review.md) | 哪些规则由适配器注册？如何处理绑定变更、重解析、双写和授权？ |
 | [第二轮评审说明](second-review.md) · [验证说明](verification.md) | 新平台指标如何登记？发现、排名与持续采样如何区分？跨店同款如何复核？ |
 | 本文 | 每张表的一行代表什么？同一条笔记、同一件商品如何识别？ |
 | [适配器与契约](contract.md) · [JSON Schema](page.schema.json) · [五份样例](examples.json) | 平台差异止于何处？重放、限流、鉴权失效如何处理？ |
@@ -35,7 +36,8 @@
 
 ```mermaid
 erDiagram
-    BINDING ||--o{ EVIDENCE : delivers
+    BINDING ||--o{ OBSERVATION : delivers
+    OBSERVATION ||--|{ EVIDENCE : yields
     CONTENT ||--o{ CONTENT_SEEN : appears
     EVIDENCE ||--o| CONTENT_SEEN : supports
     CONTENT ||--o{ ENGAGEMENT_SNAPSHOT : measured
@@ -52,12 +54,13 @@ erDiagram
 
 | 表与粒度 | 主键、外键、约束及查询用途 |
 | --- | --- |
-| `binding`，一次接入配置 | UUID 主键。`(adapter, instance_key, upstream_binding_key)` 唯一；实例键独立于容器域名与凭据。保存 producer（如 werss）、可核实的 origin_platform、非敏感目标标识、市场、默认主题、启用状态与凭据引用。来源未知记 unknown。换目标、新建实例或失去原 ID 连续性时重新绑定。 |
+| `binding`，一个不可复用的绑定版本 | UUID `binding_id` 为主键；`(adapter, instance_key, upstream_binding_key, generation)` 唯一，同一前三元组的有效时间段不得重叠。记目标、平台、producer、市场、默认主题、配置版本及凭据引用。generation 标识业务目标版本；checkpoint.revision 只用于并发控制。 |
 | `checkpoint`，一个绑定的读取进度 | `binding_id` 主外键，含 codec、版本、JSON 状态、revision 与领取期限。运行健康另记最近尝试、成功页、上游健康检查和错误；空页也可证明服务可达。 |
-| `evidence`，一条可重放的来源记录 | 内部主键；唯一 `(binding_id, kind, record_key)`。保存 subject、版本、脱敏 URL、规范化载荷、摘要、证据等级及观测与导入时间；索引 `(binding_id, observed_at DESC)`。这是重建领域投影和复核结论的入口。 |
-| `content` 与 `content_seen` | 内容唯一 `(namespace, native_key)`，一行一个内容对象。`content_seen(evidence_id PK/FK, content_id FK, title, published_at)` 保留每个有证据的版本或发现，内容详情按最近一次有效观测读取。采集渠道可以多条；统计“内容观测次数”用 content_seen，统计“已确认的独立内容”用 content。 |
-| `engagement_snapshot`，一次对一条内容的互动采样 | `evidence_id PK/FK, content_id FK, observed_at`，索引 `(content_id, observed_at DESC)`。每项原始指标以 `(snapshot_id, metric_id)` 作主键，引用指标定义版本，存平台原名、精确数值、原标签与质量。空值、显式零、约数和未提供有独立表示。 |
-| `product` 与 `offer` | product 用内部主键，可记录有凭据的商品标识；offer 有主键、product 外键、唯一 `(namespace, native_key)`、可空的卖家和规格。仅有 watch 时，以该 watch 创建独立报价和待核实产品。以后确认同款时复用 product，保留每条 offer 的历史。 |
+| `r13.observation`，一次上游观测 | 主键 observation_id，唯一 `(binding_id, record_key)`，按 `(binding_id, observed_at DESC)` 索引，存首次采样时间、导入时间、脱敏来源、原始标签或允许留存的字段、源摘要和配置版本。与旧 public.observation 分属不同 schema。 |
+| `evidence`，一次解析得出的领域事实 | 主键 evidence_id，唯一 `(observation_id, projection_version, kind)`。记录 subject、解析器及契约版本、规范化载荷、摘要和等级。每次观测仅一个生效投影版本；历史引用继续定位原 evidence_id。 |
+| `content` 与 `content_seen` | 内容唯一 `(namespace, native_key)`，一行一个内容对象。`content_seen(evidence_id PK/FK, content_id FK, title, published_at)` 保留每个有证据的版本或发现，内容详情按最近一次有效观测读取。采集渠道可以多条；统计“内容观测次数”用生效版本的 content_seen，统计“已确认的独立内容”用 content。 |
+| `engagement_snapshot`，一次对一条内容的互动采样 | `evidence_id PK/FK, content_id FK, observed_at`，索引 `(content_id, observed_at DESC)`。snapshot_id 即该快照的 evidence_id。每项原始指标以 `(snapshot_id, metric_id)` 作主键，引用指标定义版本，存平台原名、精确数值、原标签与质量。空值、显式零、约数和未提供有独立表示。 |
+| `product` 与 `offer` | product 用内部主键，可记录有凭据的商品标识；offer 有主键、product 外键、唯一 `(namespace, native_key)`、可空的卖家和规格。仅有 watch 时，以该 watch 的绑定代次创建独立报价和待核实产品。以后人工确认同款时复用 product，保留每条 offer 的历史。 |
 | `product_snapshot`，一个报价的一次观测 | `evidence_id PK/FK, offer_id FK, observed_at, price numeric, currency, in_stock, sales_label, sales_basis, source_label`。金额与币种成对，价格非负，库存允许 NULL，销量保留原文与统计口径；评价数量和评分按页面作用域留存。索引 `(offer_id, observed_at DESC)`；同币种、同报价内比较。普通网页的历史仅存 `page.change` 证据。 |
 | `market`、`topic` 与关系表 | 市场保留两个既有代码；topic 有主键、市场外键和稳定代码，唯一 `(market_id, code)`，显示名可改。用 `content_topic`、`product_topic`、`event_topic` 表示多对多；各表以两端外键为联合主键，记录赋值依据（绑定默认或人工）。实体可同时关联两个市场下的主题；按主题计数须明确去重粒度。 |
 | `event`，经人工确认的一次市场事件 | 主键、名称、可空发生时间、修订时间、状态。通过 `event_evidence(event_id,evidence_id)` 引用一个或多个事实，通过 `event_content`、`event_product` 关联对象。关系表均使用复合主键和真实外键；已确认事件至少有一条证据，在同一事务中校验。首期只设计人工登记。 |
@@ -78,4 +81,4 @@ erDiagram
 | D5 | 保留旧读写路径，迁移分为扩展、回填、核对和逐来源切换。 | 在回退窗口内承担双写和校验成本。清理旧结构另行评审。 |
 | D6 | 本期只交付可观测事实、人工关系与简单时间范围查询。 | 市场指数、AI 推断、自动事件聚类和新的时序服务均留待观测质量足以支持时立项。 |
 
-评审可逐项记录“采纳 / 修改 / 延后”，注明有异议的案例。实现启动的依据是项目维护者确认 D1–D6 和迁移验收门槛；CI 通过只说明当前设计分支与基线兼容。
+评审可逐项记录“采纳 / 修改 / 延后”。第三轮评审结论针对设计能否进入实现；实施、上线和清理旧结构分别验收。

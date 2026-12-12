@@ -75,7 +75,9 @@
           "minimum": 1
         },
         "state": {
-          "type": "object"
+          "type": "object",
+          "minProperties": 1,
+          "description": "Validate against the closed state schema of the registered codec and version."
         }
       }
     },
@@ -469,7 +471,8 @@
             },
             "raw": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "pattern": "^[0-9]+$"
             }
           }
         },
