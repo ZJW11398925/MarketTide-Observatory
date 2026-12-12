@@ -1,11 +1,14 @@
 """Backward-compatible ingestion CLI."""
+
 import argparse
 import logging
 import os
 import time
+
 import psycopg
+from ingestion.control import api as api
+from ingestion.control import bind, readers, sync
 from psycopg.rows import dict_row
-from ingestion.control import api, bind, sync, readers
 
 
 def main():
@@ -34,6 +37,7 @@ def main():
                 raise
             logging.error("Sync cycle failed (%s)", type(exc).__name__)
         time.sleep(int(os.getenv("SYNC_INTERVAL_SECONDS", "300")))
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

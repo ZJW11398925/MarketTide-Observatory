@@ -1,4 +1,5 @@
 """Domain rules for v2. Source-specific policies live in registered readers."""
+
 import hashlib
 import json
 import re
@@ -8,7 +9,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlsplit, unquote
+from urllib.parse import unquote, urlsplit
 
 from jsonschema import Draft202012Validator, FormatChecker
 
@@ -31,11 +32,38 @@ def require(ok, reason="invalid_record"):
 
 def clean_url(url):
     p = urlsplit(url)
-    require(p.scheme in ("http", "https") and p.hostname and not p.username and not p.password
-            and "@" not in p.netloc and "\\" not in url and not p.query and not p.fragment
-            and not re.search(r"(?i)(token|password|api[_-]?key|signature|cookie)=", unquote(url)),
-            "unsafe_url")
+    require(
+        p.scheme in ("http", "https")
+        and p.hostname
+        and not p.username
+        and not p.password
+        and "@" not in p.netloc
+        and "\\" not in url
+        and not p.query
+        and not p.fragment
+        and not re.search(r"(?i)(token|password|api[_-]?key|signature|cookie)=", unquote(url)),
+        "unsafe_url",
+    )
     return url
+
+
+def safe_evidence(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            require(
+                not re.search(r"(?i)(token|password|cookie|authorization|api.?key|secret)", key), "credential"
+            )
+            safe_evidence(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            safe_evidence(item)
+    elif isinstance(value, str):
+        require(
+            not re.search(
+                r"(?i)(token|password|cookie|authorization|api.?key|secret)\s*[=:]", unquote(value)
+            ),
+            "credential",
+        )
 
 
 def digest(data):
@@ -80,33 +108,48 @@ class Batch:
     # Independent, sanitized upstream fields keyed by observation, before parsing.
     sources: dict
     unavailable: tuple = ()
+    upstream_checked: datetime | None = None
 
 
 class Registry(dict):
     def register(self, name, entry):
         require(name not in self and isinstance(entry, Registration), "registration")
         cap, codec = entry.capabilities, entry.codec
-        require(isinstance(cap, CapabilityDescriptor) and isinstance(codec, CheckpointCodec)
-                and cap.kinds and cap.contract == "2.0" and 0 < cap.limit <= 100
-                and (("engagement.sample" not in cap.kinds) or len(cap.metric_scope) == 3)
-                and all(callable(fn) for fn in (entry.read, entry.identity, entry.semantics, codec.transition))
-                and codec.schema.get("additionalProperties") is False, "registration")
+        require(
+            isinstance(cap, CapabilityDescriptor)
+            and isinstance(codec, CheckpointCodec)
+            and cap.kinds
+            and cap.contract == "2.0"
+            and 0 < cap.limit <= 100
+            and (("engagement.sample" not in cap.kinds) or len(cap.metric_scope) == 3)
+            and all(callable(fn) for fn in (entry.read, entry.identity, entry.semantics, codec.transition))
+            and codec.schema.get("additionalProperties") is False,
+            "registration",
+        )
         Draft202012Validator.check_schema(codec.schema)
         Draft202012Validator(codec.schema, format_checker=formats).validate(codec.initial)
         self[name] = entry
 
 
 def page(ctx, records, state, more=False, issues=()):
-    return dict(contract_version="2.0", binding_id=str(ctx["id"]), expected_revision=ctx["revision"],
-                next_checkpoint=dict(codec=ctx["codec"], version=ctx["version"], state=state),
-                has_more=more, health="upstream_warning" if issues else "ok", records=records,
-                **({"issues": sorted(set(issues))} if issues else {}))
+    return dict(
+        contract_version="2.0",
+        binding_id=str(ctx["id"]),
+        expected_revision=ctx["revision"],
+        next_checkpoint=dict(codec=ctx["codec"], version=ctx["version"], state=state),
+        has_more=more,
+        health="upstream_warning" if issues else "ok",
+        records=records,
+        **({"issues": sorted(set(issues))} if issues else {}),
+    )
 
 
 def exact_ok(reading):
     return reading["quality"] != "exact" or (
-        type(reading["value"]) is int and re.fullmatch("[0-9]+", reading["raw"])
-        and int(reading["raw"]) == reading["value"])
+        type(reading["value"]) is int
+        and re.fullmatch("[0-9]+", reading["raw"])
+        and int(reading["raw"]) == reading["value"]
+    )
 
 
 def valid_rating(r):
@@ -133,11 +176,16 @@ def check_payload(p, ctx, cap):
 def validate(batch, ctx, entry):
     p = batch.page
     require(validator.is_valid(p), "schema")
+    safe_evidence(batch.sources)
+    safe_evidence(p)
     cap, codec = entry.capabilities, entry.codec
     cp = p["next_checkpoint"]
     require(p["binding_id"] == str(ctx["id"]) and p["expected_revision"] == ctx["revision"], "binding")
-    require((cp["codec"], cp["version"]) == (ctx["codec"], ctx["version"]) == (codec.name, codec.version)
-            and p["contract_version"] == cap.contract, "unsupported_version")
+    require(
+        (cp["codec"], cp["version"]) == (ctx["codec"], ctx["version"]) == (codec.name, codec.version)
+        and p["contract_version"] == cap.contract,
+        "unsupported_version",
+    )
     state = Draft202012Validator(codec.schema, format_checker=formats)
     require(state.is_valid(ctx["state"]) and state.is_valid(cp["state"]), "checkpoint")
     groups = defaultdict(list)
@@ -152,7 +200,9 @@ def validate(batch, ctx, entry):
     require(groups.keys() == batch.sources.keys() and len(groups) <= cap.limit, "source_set")
     for key, group in groups.items():
         require(len({r["payload"]["kind"] for r in group}) == len(group) <= 2, "duplicate_fact")
-        require(len({(digest(r["subject"]), r["observed_at"], r["evidence_url"]) for r in group}) == 1, "group")
+        require(
+            len({(digest(r["subject"]), r["observed_at"], r["evidence_url"]) for r in group}) == 1, "group"
+        )
         require(isinstance(batch.sources[key], dict) and batch.sources[key], "missing_source")
         entry.semantics(group, ctx, batch.sources[key])
     if groups:
@@ -168,7 +218,22 @@ def sequence(name, field):
         keys = [r["record_key"] for r in records]
         require(all(re.fullmatch("[1-9][0-9]*", k) for k in keys), "watermark")
         ids = list(map(int, keys))
-        require(ids == sorted(set(ids)) and ids[0] > ctx["state"][field]
-                and type(state[field]) is int and state[field] == ids[-1], "watermark")
-    return CheckpointCodec(name, {field: 0}, dict(type="object", additionalProperties=False,
-        required=[field], properties={field: dict(type="integer", minimum=0)}), transition)
+        require(
+            ids == sorted(set(ids))
+            and ids[0] > ctx["state"][field]
+            and type(state[field]) is int
+            and state[field] == ids[-1],
+            "watermark",
+        )
+
+    return CheckpointCodec(
+        name,
+        {field: 0},
+        dict(
+            type="object",
+            additionalProperties=False,
+            required=[field],
+            properties={field: dict(type="integer", minimum=0)},
+        ),
+        transition,
+    )

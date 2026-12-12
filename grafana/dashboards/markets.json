@@ -137,7 +137,7 @@
       "targets": [
         {
           "refId": "A",
-          "rawSql": "SELECT e.observed_at,t.market,t.label AS topic,b.adapter,b.config->>'producer' AS producer,e.kind,e.time_basis,e.record_key,coalesce(e.payload->>'source_label',e.payload->>'title') AS label,e.grade,e.url,e.id AS evidence_id,e.version,b.rights FROM r13.current_evidence e JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id WHERE $__timeFilter(e.observed_at) ORDER BY e.observed_at DESC,e.id LIMIT 200",
+          "rawSql": "SELECT e.observed_at,t.market,t.label AS topic,b.adapter,b.config->>'producer' AS producer,e.kind,e.time_basis,e.record_key,coalesce(e.payload->>'source_label',e.payload->>'title') AS label,e.grade,e.url,e.id AS evidence_id,e.version,k.source_build,k.parser,k.source_hash,k.unavailable::text,b.rights FROM r13.current_evidence e JOIN r13.snapshot_clock k ON k.id=e.id JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id WHERE $__timeFilter(e.observed_at) ORDER BY e.observed_at DESC,e.id LIMIT 200",
           "rawQuery": true,
           "format": "table",
           "datasource": {
@@ -191,7 +191,7 @@
       "targets": [
         {
           "refId": "A",
-          "rawSql": "SELECT t.market,t.label,b.adapter,b.instance,b.generation,b.mode,b.enabled,b.paused,b.last_success AS last_import,b.last_error,b.issues::text,b.retry_at FROM r13.binding b JOIN r13.topic t ON t.id=b.topic_id WHERE b.ends IS NULL ORDER BY b.enabled DESC,t.market,t.label",
+          "rawSql": "SELECT t.market,t.label,b.adapter,b.instance,b.generation,b.mode,b.enabled,b.paused,b.last_attempt,b.last_success AS last_import,b.upstream_checked,b.last_error,b.issues::text,b.retry_at FROM r13.binding b JOIN r13.topic t ON t.id=b.topic_id WHERE b.ends IS NULL ORDER BY b.enabled DESC,t.market,t.label",
           "rawQuery": true,
           "format": "table",
           "datasource": {
@@ -218,7 +218,7 @@
       "targets": [
         {
           "refId": "A",
-          "rawSql": "WITH samples AS (SELECT e.observed_at,s.content_id,m.metric_id,m.version,m.raw,m.quality,m.value,m.value-lag(m.value) OVER(PARTITION BY e.binding_id,s.content_id,m.metric_id,m.version ORDER BY e.observed_at,e.id) AS delta,e.url FROM r13.metric m JOIN r13.engagement_snapshot s ON s.evidence_id=m.evidence_id JOIN r13.current_evidence e ON e.id=s.evidence_id) SELECT * FROM samples WHERE $__timeFilter(observed_at) ORDER BY observed_at DESC LIMIT 200",
+          "rawSql": "WITH samples AS (SELECT e.observed_at,t.market,t.label,s.content_id,m.metric_id,m.version,m.raw,m.quality,m.value,m.value-lag(m.value) OVER(PARTITION BY e.binding_id,s.content_id,m.metric_id,m.version ORDER BY e.observed_at,e.id) AS delta,e.url FROM r13.metric m JOIN r13.engagement_snapshot s ON s.evidence_id=m.evidence_id JOIN r13.current_evidence e ON e.id=s.evidence_id JOIN r13.binding b ON b.id=e.binding_id JOIN r13.topic t ON t.id=b.topic_id) SELECT * FROM samples WHERE $__timeFilter(observed_at) ORDER BY observed_at DESC LIMIT 200",
           "rawQuery": true,
           "format": "table",
           "datasource": {
