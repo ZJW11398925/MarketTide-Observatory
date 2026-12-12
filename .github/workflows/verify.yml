@@ -3,6 +3,31 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 10
+    env:
+      PGHOST: localhost
+      PG_PASSWORD: ci
+      WRITER_PASSWORD: writer
+      READER_PASSWORD: reader
+      FEED_DB_PASSWORD: feed
+      PYTHONPATH: scripts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install 'jsonschema[format]==4.26.0' 'psycopg[binary]==3.3.2'
+      - run: python -X utf8 -m doctest docs/r1.3/verification.md
+      - run: python scripts/bootstrap.py
+      - run: python -m unittest discover -s tests -v
   authenticated-sources:
     name: Start optional source services
     runs-on: ubuntu-latest
