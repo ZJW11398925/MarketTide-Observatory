@@ -227,6 +227,60 @@
           }
         }
       ]
+    },
+    {
+      "id": 9,
+      "title": "发现 · 公开搜索与热搜采样（位置仅限当前页）",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT r.observed_at,r.built_at,q.market,q.code,q.version,q.kind,q.spec->>'keyword' AS query,r.status,r.returned,h.position,h.rank_basis,h.title,h.evidence_url,h.id AS hit_id,a.binding_id FROM r13.discovery_run r JOIN r13.discovery_query q USING(code,version) LEFT JOIN r13.discovery_hit h ON r.id=h.run_id LEFT JOIN r13.handoff a ON a.hit_id=h.id WHERE $__timeFilter(r.observed_at) ORDER BY r.observed_at DESC,h.position LIMIT 200",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "监测名单 · 内容与报价",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "tide-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT market,label,adapter,target,enabled,paused,last_success,offer_id,content_id,hit_id FROM r13.watchlist ORDER BY market,label,target",
+          "rawQuery": true,
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "tide-pg"
+          }
+        }
+      ]
     }
   ]
 }
