@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from psycopg.types.json import Jsonb
 
 from . import writer
+from .adapters import readers as legacy_readers
 from .contract import clean_url, digest, require, safe_evidence
 
 
@@ -266,6 +267,25 @@ def audit(db, bid, *, cutover=False):
         (sid, legacy, common, sid, bid, sid, exited, bid, common, bid, sid),
     ).fetchone()
     result["scope"] = "frozen" if exited else "legacy_prefix" if legacy else "full"
+    # A relational diff alone cannot detect the same wrong projection on both sides.
+    reader = legacy_readers[s["kind"]]
+    if s["enabled"] or result["rows"]:
+        reader.qualify(b["config"])
+    if reader.reference:
+        for row in db.execute(
+            """SELECT o.source,e.kind,v.label,v.price,v.in_stock
+                FROM r13.compatible_observation v JOIN r13.legacy_observation_map m USING(source_id,external_key)
+                JOIN r13.observation o ON o.id=m.observation_id
+                LEFT JOIN r13.legacy_projection f ON f.observation_id=o.id
+                JOIN r13.evidence e ON e.observation_id=o.id AND e.version=coalesce(f.version,o.current_version)
+                WHERE v.source_id=%s""",
+            (sid,),
+        ):
+            require(
+                reader.reference(row["source"], b)
+                == (row["kind"], row["label"], row["price"], row["in_stock"]),
+                "legacy_mismatch",
+            )
     v2 = integer(b["state"])
     result["cursor_ok"] = (
         result["max_key"] == common

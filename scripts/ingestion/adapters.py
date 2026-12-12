@@ -201,22 +201,28 @@ def qualify_watch(config):
     )
 
 
-def check_legacy_watch(raw, c, payload):
+def legacy_watch_values(raw, c):
     """Independent equivalent of v1 watch_rows, using the upstream label only."""
     qualify_watch(c["config"])
     label = raw["label"]
     price = stock = None
+    kind = "page.change"
     if c["config"].get("verified_offer"):
         m = re.fullmatch(r"In Stock: (True|False|None) - Price:\s*([0-9]+(?:\.[0-9]+)?)?", label)
         if m:
             stock = {"True": True, "False": False, "None": None}[m[1]]
             if m[2] and c["currency"]:
                 price = Decimal(m[2])
-            require(payload["kind"] == "offer.sample", "legacy_mismatch")
+            kind = "offer.sample"
+    return kind, label, price, stock
+
+
+def check_legacy_watch(raw, c, payload):
     actual = payload.get("price")
     require(
-        (label, price, stock)
+        legacy_watch_values(raw, c)
         == (
+            payload["kind"],
             payload.get("source_label"),
             Decimal(actual["amount"]) if actual else None,
             payload.get("in_stock"),
@@ -315,11 +321,14 @@ class Legacy:
     history: Callable
     defaults: dict
     qualify: Callable = lambda config: None
+    reference: Callable | None = None
 
 
 readers = {
     "feed": Legacy("miniflux", old_entry, {}),
-    "watch": Legacy("changedetection", old_watch, {"time_basis": "snapshot_time"}, qualify_watch),
+    "watch": Legacy(
+        "changedetection", old_watch, {"time_basis": "snapshot_time"}, qualify_watch, legacy_watch_values
+    ),
 }
 registry = Registry()
 social.register(registry)

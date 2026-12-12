@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from email.utils import format_datetime
-from threading import Barrier
+from threading import Barrier, Event
 from unittest.mock import patch
 
 from ingestion import adapters, bridge, catalog, runner, social, writer
@@ -31,6 +31,19 @@ def watch(kind, path, **kw):
 
 
 class Revision(Database):
+    def test_both_sides_damaged_before_upgrade(self):
+        self.setup_source("watch", VERIFIED)
+        with patch.object(adapters, "api", watch):
+            self.assertEqual(runner.run(self.db, registry), 0)
+        # Deliberate corruption only in this disposable database. The two
+        # relational projections agree with each other but not the raw label.
+        self.admin.execute("UPDATE public.observation SET price=NULL,in_stock=NULL")
+        self.admin.execute("UPDATE r13.product_snapshot SET price=NULL,currency=NULL,in_stock=NULL")
+        with self.assertRaisesRegex(Reject, "legacy_mismatch|audit_failed"):
+            transition(self.db, self.sid, "audit", {})
+        with self.assertRaises(Reject):
+            bridge.switch(self.db, self.bid, "legacy")
+
     def setup_source(self, kind="feed", options=None, activate=True):
         self.sid = self.db.execute(
             """INSERT INTO source(kind,external_id,market,topic,url,currency)
@@ -207,6 +220,47 @@ class Revision(Database):
         self.assertEqual(self.sync_feed(21, 22), 0)
         self.assertEqual(transition(self.db, self.sid, "audit", {})["max_key"], 22)
         self.assertEqual(self.count(), 2)
+
+    def test_slow_reader_does_not_block_another_binding(self):
+        self.setup_source()
+        with self.db.transaction():
+            other = bridge.create(
+                self.db, registry, "miniflux", "other", "21", URL, "campus-ai", "second", {}, "test"
+            )
+        pending, release = Event(), Event()
+
+        def slow(kind, path, **kw):
+            if "/entries?" not in path:
+                return dict(
+                    feed_url=URL,
+                    parsing_error_message="fixture warning" if kw["instance"] == "primary" else None,
+                )
+            if kw["instance"] == "primary":
+                pending.set()
+                if not release.wait(10):
+                    raise TimeoutError
+            return dict(
+                entries=[dict(id=21, feed_id=21, url=URL, title="cache", published_at="2025-01-01T00:00:00Z")]
+            )
+
+        worker = self.connection()
+        with patch.object(adapters, "api", slow), ThreadPoolExecutor(1) as pool:
+            result = pool.submit(runner.run, worker, registry, self.bid)
+            try:
+                self.assertTrue(pending.wait(5))
+                with self.db.transaction():
+                    self.db.execute("SELECT id FROM r13.binding WHERE id=%s FOR UPDATE NOWAIT", (self.bid,))
+                self.assertEqual(runner.run(self.db, registry, other), 0)
+                self.assertEqual(self.count(), 1)
+            finally:
+                release.set()
+            self.assertEqual(result.result(), 1)
+        self.assertEqual(self.count(), 2)
+        self.assertEqual(
+            self.db.execute("SELECT issues FROM r13.binding WHERE id=%s", (self.bid,)).fetchone()["issues"],
+            ["upstream_fetch_failed"],
+        )
+        self.assertTrue(bridge.verified(bridge.audit(self.db, other)))
 
     def test_reverse_or_reused_ids_pause(self):
         self.setup_source()
